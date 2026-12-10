@@ -57,5 +57,19 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(max-width:600px){.sk-toolbar{padding:5px 7px!important;gap:4px!important}.sk-brand{width:100%;border:0;padding:2px 4px}.sk-brand strong{font-size:16px}.sk-brand svg{width:24px;height:24px}.sk-toolbar button{font-size:11px;padding:5px 7px!important;min-height:40px;gap:4px}.sk-toolbar button svg{width:16px;height:16px}.sk-chevron{display:none}.sk-toolbar .sk-photo{margin-left:0}}
 @media(max-height:450px) and (min-width:601px){.sk-toolbar{padding:4px 7px!important}.sk-toolbar button{min-height:36px}.sk-brand strong{font-size:16px}}
 `;document.head.append(skin);const historyBar=document.createElement('div');historyBar.style.cssText='display:flex;gap:4px;align-items:center;flex-shrink:0';for(let [id,label,path] of [['undo','Undo','M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12'],['redo','Redo','M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12']]){let b=document.createElement('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.style.cssText='min-width:42px;padding:6px!important';b.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';b.onclick=()=>get(id).onclick();historyBar.append(b)}strip.insertBefore(historyBar,brand.nextSibling);
+const snapshot=()=>JSON.stringify({strokes,items,hoses});
+let past=[snapshot()],future=[],restoring=false,pending=false,activePointers=new Set();
+function recordHistory(){if(restoring||activePointers.size)return;let next=snapshot();if(next===past[past.length-1])return;past.push(next);if(past.length>61)past.shift();future=[]}
+function queueHistory(){if(pending||restoring)return;pending=true;queueMicrotask(()=>{pending=false;recordHistory()})}
+const objectRender=render;render=function(){objectRender();queueHistory()};
+const inkRender=window.render;window.render=function(){inkRender();queueHistory()};
+document.addEventListener('pointerdown',e=>{recordHistory();activePointers.add(e.pointerId)},true);
+function finishHistory(e){activePointers.delete(e.pointerId);queueHistory()}
+document.addEventListener('pointerup',finishHistory,true);document.addEventListener('pointercancel',finishHistory,true);
+window.addEventListener('blur',()=>{activePointers.clear();queueHistory()});
+function restoreHistory(state){restoring=true;try{let q=JSON.parse(state),id=selected?.id;strokes=q.strokes;items=q.items;hoses=q.hoses;redo=[];current=null;drag=null;start=null;gesture=null;fingers.clear();select([...items,...hoses].find(o=>o.id===id)||null);inkRender();objectRender()}finally{restoring=false}}
+get('undo').onclick=()=>{recordHistory();if(past.length>1){future.push(past.pop());restoreHistory(past[past.length-1])}};
+get('redo').onclick=()=>{if(future.length){let next=future.pop();past.push(next);restoreHistory(next)}};
+
 })();
 </script></body></html>
