@@ -108,7 +108,7 @@ function refreshConnect(){
 function isDepthBucket(o){return o?.kind===17}
 function depthBuckets(){return items.filter(isDepthBucket)}
 function bucketPlacement(o){const p=o?.bucketLayer;return p&&['front','inside','behind'].includes(p.mode)&&depthBuckets().some(b=>b.id===p.bucketId)?p:null}
-function depthMembers(o){return isPVC(o)?pvcAssembly(o):o?.kind===undefined?[o]:[]}
+function depthMembers(o){return isPVC(o)?pvcAssembly(o):o&&o.kind===undefined?[o]:[]}
 function setBucketDepth(o,bucketId,depth){
  const group=depthMembers(o);if(!group.length||group.some(q=>q.locked))return false;
  if(depth!=='normal'&&(!['front','inside','behind'].includes(depth)||!depthBuckets().some(b=>b.id===bucketId)))return false;
@@ -157,7 +157,7 @@ function refreshBucketDepth(){
  if(select.dataset.signature!==sig){select.dataset.signature=sig;select.replaceChildren();for(const b of buckets){const opt=document.createElement('option');opt.value=String(b.id);opt.textContent='Media filter bucket #'+b.id;select.append(opt)}}
  const chosen=p?String(p.bucketId):buckets.some(b=>String(b.id)===previous)?previous:String(buckets[0]?.id??'');
  // Keep a user's explicit target selection when switching an already assigned assembly.
- if(select.dataset.selected!==String(selected?.id??'')){select.dataset.selected=String(selected?.id??'');select.value=chosen}else if(!buckets.some(b=>String(b.id)===select.value))select.value=chosen;
+ const relationSig=JSON.stringify([selected?.id,p]);if(select.dataset.selected!==relationSig){select.dataset.selected=relationSig;select.value=chosen}else if(!buckets.some(b=>String(b.id)===select.value))select.value=chosen;
  const blocked=!group.length||group.some(q=>q.locked);
  select.disabled=blocked||!buckets.length;
  for(const mode of ['front','inside','behind','normal']){const b=get('sk-depth-'+mode);b.disabled=blocked||(mode==='normal'?!p:!buckets.length);b.setAttribute('aria-pressed',String(!!p&&p.mode===mode&&String(p.bucketId)===select.value))}
