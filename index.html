@@ -414,7 +414,7 @@ function installMasterTools(){
  const actionByName=new Map([['Add Photo',pb],['Refresh',refreshButton]]);
  // Persistent current-tools dock: palette shortcuts are distinct from the palette DOM.
  const dock=make('div','sk-current-tools');dock.id='sk-current-tools';dock.setAttribute('role','group');dock.setAttribute('aria-label','Current tools, swipe horizontally to see more');
- const dockKey='sk-current-tools-v1';
+ const dockKey='sk-current-tools-v1',dockScrollKey='sk-current-tools-scroll-v1';
  let docked=[];
  try{const value=JSON.parse(localStorage.getItem(dockKey)||'[]');if(Array.isArray(value))docked=[...new Set(value.filter(n=>typeof n==='string'&&panelByName.has(n)))];}catch(e){}
  const dockButtons=new Map();
@@ -430,10 +430,11 @@ function installMasterTools(){
    dockButtons.set(name,b);dock.append(b);
   }
   syncDock();
-  if(reveal&&dockButtons.has(reveal))dockButtons.get(reveal).scrollIntoView({block:'nearest',inline:'nearest'});
+  if(reveal&&dockButtons.has(reveal))revealDockButton(dockButtons.get(reveal));
  }
- function rememberTool(name){if(!panelByName.has(name))return;if(!docked.includes(name)){docked.push(name);saveDock();renderDock(name)}else{syncDock();dockButtons.get(name)?.scrollIntoView({block:'nearest',inline:'nearest'})}}
- function clearDock(){docked=[];saveDock();renderDock()}
+ function revealDockButton(b){if(!b)return;const d=dock.getBoundingClientRect(),r=b.getBoundingClientRect();if(r.right>d.right)dock.scrollLeft+=r.right-d.right;else if(r.left<d.left)dock.scrollLeft-=d.left-r.left}
+ function rememberTool(name){if(!panelByName.has(name))return;if(!docked.includes(name)){docked.push(name);saveDock();renderDock(name)}else{syncDock();revealDockButton(dockButtons.get(name))}}
+ function clearDock(){docked=[];saveDock();renderDock();dock.scrollLeft=0;try{localStorage.removeItem(dockScrollKey)}catch(e){}}
  const dockObservers=new MutationObserver(syncDock);
  for(const p of panels)dockObservers.observe(p.panel,{attributes:true,attributeFilter:['hidden','class']});
  renderDock();
@@ -466,6 +467,8 @@ function installMasterTools(){
  const manage=make('section','sk-master-section');manage.append(make('h3','sk-master-label','Current tools'));const clear=make('button','sk-master-item','Clear current tools');clear.type='button';clear.onclick=()=>{clearDock();hide(true)};manage.append(clear);popup.append(manage);
  historyBar.classList.add('sk-dock-history');historyBar.setAttribute('role','group');historyBar.setAttribute('aria-label','Undo and redo');for(const b of historyBar.children){b.style.minWidth='0';b.classList.add('sk-history-item')}
  strip.classList.add('sk-master-toolbar');strip.append(historyBar,dock,master);
+ try{dock.scrollLeft=Math.max(0,Number(localStorage.getItem(dockScrollKey))||0)}catch(e){}
+ dock.addEventListener('scroll',()=>{try{localStorage.setItem(dockScrollKey,String(dock.scrollLeft))}catch(e){}},{passive:true});
  document.body.append(shade,popup);
  const css=make('style');css.textContent=`
 .sk-master-toolbar{flex-wrap:nowrap!important;justify-content:space-between;min-height:48px;gap:8px!important}
