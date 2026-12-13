@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 function run(html,worker){
 const assert=(x,m)=>{if(!x)throw Error(m);results.push(m)},results=[];
-for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new Function(m[1]);new Function(worker);assert(html.includes('name="sketchpad-build" content="58"')&&worker.includes('const BUILD=58,'),'version alignment');
+for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new Function(m[1]);new Function(worker);const build=html.match(/name="sketchpad-build" content="(\d+)"/)?.[1];assert(!!build&&worker.match(/const BUILD=(\d+),/)?.[1]===build,'version alignment');
 const extract=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);if(i<0||j<0)throw Error('Missing '+a);return html.slice(i,j)};
 const history=extract('const snapshot=()=>','const fileMenu=group'),end=extract('function end(e)','c.onpointerup=c.onpointercancel');
 const body=String.raw`let strokes=[],items=[],hoses=[],layerOrder=[],pvcJoints=[],redo=[],current=null,pointer=null,drag=null,start=null,gesture=null,fingers=new Map(),selected=null;const handlers={},events={},winEvents={},get=id=>handlers[id]??(handlers[id]={});const document={hidden:false,addEventListener:(n,fn)=>events[n]=fn},window={render:()=>{},addEventListener:(n,fn)=>winEvents[n]=fn};const q=[];const queueMicrotask=fn=>q.push(fn);function flush(){while(q.length)q.shift()()}function orderedDrawables(){return []}function render(){}function select(o){selected=o;render()}const released=[];const pad={hasPointerCapture:()=>true,releasePointerCapture:id=>released.push(id)},svg={contains:t=>t===svg,hasPointerCapture:()=>true,releasePointerCapture:id=>released.push(id)};`;
