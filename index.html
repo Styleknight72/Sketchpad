@@ -48,7 +48,7 @@ function refreshLayers(){
   for(const o of [...stack].reverse()){
     const b=document.createElement('button');b.type='button';b.className='sk-layer-entry';b.textContent=layerName(o)+' #'+o.id+(o.locked?' (locked)':'');
     b.setAttribute('aria-pressed',String(o===selected));
-    b.onclick=()=>{setmode('object');select(o)};
+    b.onclick=()=>{const target=orderedDrawables().find(q=>q.id===o.id);if(target){setmode('object');select(target)}};
     list.append(b);
   }
 }
