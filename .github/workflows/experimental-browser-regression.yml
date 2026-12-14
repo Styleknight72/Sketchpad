@@ -1,14 +1,14 @@
 name: Experimental browser regression
 on:
   push:
-    branches: [experiment/v64-rotation-layout, experiment/v65-stabilize-v63, experiment/v65-webkit-root-cause, experiment/v66-status-bar-stability, experiment/v67-startup-refresh]
+    branches: [experiment/v64-rotation-layout, experiment/v65-stabilize-v63, experiment/v65-webkit-root-cause, experiment/v66-status-bar-stability, experiment/v67-startup-refresh, experiment/v68-performance-stability]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,3 +19,4 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright
       - run: npx playwright install --with-deps chromium webkit
       - run: node tests/adaptive-dock-browser.cjs
+      - run: node tests/performance-stability-browser.cjs

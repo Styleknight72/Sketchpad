@@ -1,0 +1,92 @@
+// Build 68 stability checks: photos and long drawings must stay responsive, and nothing may be lost.
+// Run from repository root: npm install --no-save --no-package-lock playwright
+// npx playwright install chromium webkit
+// node tests/performance-stability-browser.cjs
+const {chromium,webkit}=require('playwright');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..');
+const files={'/':'index.html','/index.html':'index.html','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest','/icon.svg':'icon.svg','/apple-touch-icon.png':'apple-touch-icon.png'};
+const types={'.html':'text/html','.js':'application/javascript','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png'};
+const server=http.createServer((req,res)=>{const name=files[new URL(req.url,'http://localhost').pathname];if(!name){res.writeHead(404).end();return}res.writeHead(200,{'Content-Type':types[path.extname(name)],'Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(root,name)))});
+
+// A camera-sized photo with noise, so its PNG is as large as a real one (about 11 MB of text once stored).
+async function cameraPhoto(page){
+ const b64=await page.evaluate(async()=>{const c=document.createElement('canvas');c.width=4032;c.height=3024;const g=c.getContext('2d'),img=g.createImageData(c.width,c.height),d=img.data;let s=7;for(let i=0;i<d.length;i+=4){s=(s*1103515245+12345)&0x7fffffff;const n=(s>>16)%60;d[i]=200+n/3;d[i+1]=110+n;d[i+2]=30+n/2;d[i+3]=255}g.putImageData(img,0,0);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));const a=new Uint8Array(await blob.arrayBuffer());let t='';for(let i=0;i<a.length;i+=32768)t+=String.fromCharCode(...a.subarray(i,i+32768));return btoa(t)});
+ return {name:'camera.jpg',mimeType:'image/jpeg',buffer:Buffer.from(b64,'base64')};
+}
+const objectCount=page=>page.evaluate(()=>document.querySelectorAll('#objects image').length);
+const svgSize=page=>page.evaluate(()=>document.querySelector('#objects').innerHTML.length);
+const history=(page,command)=>page.evaluate(c=>document.querySelector('[data-history-command="'+c+'"]').click(),command);
+// Compare the canvas with a from-scratch repaint of every stroke (the pre-cache way of drawing).
+const inkMatchesFullRepaint=page=>page.evaluate(()=>{const c=document.getElementById('pad'),ref=document.createElement('canvas');ref.width=c.width;ref.height=c.height;const g=ref.getContext('2d');g.setTransform(c.getContext('2d').getTransform());for(const s of strokes)paint(s,g);const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data,b=g.getImageData(0,0,c.width,c.height).data;let diff=0;for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>2)diff++;return diff});
+
+async function run(engine,name,url){
+ const browser=await engine.launch({headless:true});const report=[];const ok=m=>{report.push(m)};
+ try{
+  const context=await browser.newContext({viewport:{width:430,height:932},hasTouch:true,deviceScaleFactor:3,acceptDownloads:true});
+  const page=await context.newPage();const errors=[],dialogs=[];
+  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{dialogs.push(d.message());await d.accept(d.type()==='prompt'?'Stability check':undefined)});
+  await page.goto(url);await page.locator('#sk-master-tools').waitFor();
+  const photo=await cameraPhoto(page);
+
+  // 1. Three camera photos: the object layer stays small and dragging stays fast.
+  for(let i=0;i<3;i++){await page.setInputFiles('input[type=file][accept="image/*"]',photo);await page.waitForFunction(n=>document.querySelectorAll('#objects image').length===n,i+1,{timeout:20000})}
+  assert.ok(await svgSize(page)<20000,'object layer no longer carries the photo data');ok('3 camera photos: object layer '+await svgSize(page)+' characters');
+  const box=await page.locator('#stage').boundingBox(),cx=box.x+box.width/2,cy=box.y+box.height/2,before=await svgSize(page);
+  const beforeMarkup=await page.evaluate(()=>document.querySelector('#objects').innerHTML);
+  let t=Date.now();await page.mouse.move(cx,cy);await page.mouse.down();for(let k=1;k<=30;k++)await page.mouse.move(cx+k*3,cy+k*2);await page.mouse.up();const dragMs=Date.now()-t;
+  assert.notEqual(await page.evaluate(()=>document.querySelector('#objects').innerHTML),beforeMarkup,'photo moved');
+  assert.ok(dragMs<4000,'30-step photo drag took '+dragMs+' ms');ok('photo drag, 30 steps: '+dragMs+' ms');
+
+  // 2. Undo keeps every photo step (the photos used to push older steps out of the history budget).
+  for(let i=0;i<4;i++)await history(page,'undo');
+  assert.equal(await objectCount(page),0,'undo back to an empty page');
+  for(let i=0;i<4;i++)await history(page,'redo');
+  assert.equal(await objectCount(page),3,'redo restores all photos');
+  assert.ok(await page.evaluate(()=>[...document.querySelectorAll('#objects image')].every(i=>i.getAttribute('href').startsWith('blob:'))),'photos drawn from cached images');ok('undo x4 / redo x4 with photos: all steps kept');
+
+  // 3. Save Project still writes the full photo data.
+  if(name==='chromium'){
+   const [download]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Save Project').click())]);
+   const project=JSON.parse(fs.readFileSync(await download.path(),'utf8')),photos=project.items.filter(o=>o.kind===10);
+   assert.equal(photos.length,3);assert.ok(photos.every(o=>o.src.startsWith('data:image/png;base64,')&&o.src.length>1e6),'project carries the pixels');
+   assert.ok(!JSON.stringify(project).includes('sk-photo:'),'no internal references in saved projects');ok('Save Project: 3 photos saved with full pixel data');
+   // 4. Export PNG still contains the photo pixels.
+   const [png]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Export PNG').click())]);
+   const pngB64=fs.readFileSync(await png.path()).toString('base64');
+   const pixel=await page.evaluate(async b=>{const bmp=await createImageBitmap(await (await fetch('data:image/png;base64,'+b)).blob()),c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;const g=c.getContext('2d');g.drawImage(bmp,0,0);return [...g.getImageData(Math.round(bmp.width/2)+20,Math.round(bmp.height/2)+20,1,1).data]},pngB64);
+   assert.ok(pixel[0]>180&&pixel[2]<120,'exported image shows the photo, got '+pixel);ok('Export PNG: photo pixels present ('+pixel.slice(0,3)+')');
+  }
+
+  // 5. Refresh keeps the photos and their undo steps.
+  const photosBefore=await objectCount(page);
+  await Promise.all([page.waitForEvent('framenavigated',{predicate:f=>f===page.mainFrame()&&f.url().includes('sk-recover='),timeout:45000}).catch(e=>{throw Error('Refresh did not reload; dialogs: '+JSON.stringify(dialogs.slice(-3))+' errors: '+JSON.stringify(errors))}),page.evaluate(()=>document.getElementById('sk-refresh').click())]);
+  await page.waitForFunction(()=>!new URL(location.href).searchParams.has('sk-recover'),null,{timeout:20000});
+  await page.waitForFunction(n=>document.querySelectorAll('#objects image').length===n,photosBefore,{timeout:20000});
+  for(let i=0;i<100&&!dialogs.some(m=>/drawing was restored/.test(m));i++)await page.waitForTimeout(100);assert.ok(dialogs.some(m=>/drawing was restored/.test(m)),'refresh restore confirmed: '+JSON.stringify(dialogs.slice(-2)));
+  let steps=0;while(await objectCount(page)>=photosBefore&&steps<20){await history(page,'undo');steps++}
+  assert.ok(await objectCount(page)<photosBefore,'undo reaches a photo step after Refresh; '+steps+' steps, '+await page.evaluate(()=>document.querySelector('[data-history-command=undo]').title)+', strokes '+await page.evaluate(()=>strokes.length));
+  for(let i=0;i<steps;i++)await history(page,'redo');assert.equal(await objectCount(page),photosBefore,'photo undo steps survive Refresh');ok('Refresh: '+photosBefore+' photos and their undo steps restored');
+
+  // 6. A long drawing: drawing a new stroke does not get slower, and the picture is unchanged.
+  await page.locator('#sk-current-tools [data-tool-name="Pencil"]').click();
+  await page.evaluate(()=>{for(let i=0;i<1500;i++){let x=Math.random(),y=Math.random();const pts=[];for(let k=0;k<120;k++){x+=(Math.random()-.5)*.01;y+=(Math.random()-.5)*.006;pts.push([x,y,.5,k*8])}strokes.push({erase:false,tool:i%3?'pencil':'highlighter',color:'#225588',size:4,points:pts})}window.render()});
+  const pad=await page.locator('#pad').boundingBox(),count=await page.evaluate(()=>strokes.length);
+  t=Date.now();await page.mouse.move(pad.x+60,pad.y+pad.height-200);await page.mouse.down();for(let k=1;k<=40;k++)await page.mouse.move(pad.x+60+k*5,pad.y+pad.height-200+k*2);await page.mouse.up();const inkMs=Date.now()-t;
+  assert.equal(await page.evaluate(()=>strokes.length),count+1,'stroke committed');assert.ok(inkMs<4000,'40-step stroke over 1500 strokes took '+inkMs+' ms');ok('new stroke over 1,500 strokes, 40 steps: '+inkMs+' ms');
+  await page.locator('#sk-current-tools [data-tool-name="Eraser"]').click();
+  await page.mouse.move(pad.x+80,pad.y+pad.height-190);await page.mouse.down();for(let k=1;k<=20;k++)await page.mouse.move(pad.x+80+k*6,pad.y+pad.height-190+k);await page.mouse.up();
+  assert.equal(await inkMatchesFullRepaint(page),0,'canvas matches a full repaint after pencil and eraser');
+  await history(page,'undo');assert.equal(await inkMatchesFullRepaint(page),0,'canvas matches a full repaint after undo');
+  await history(page,'redo');assert.equal(await inkMatchesFullRepaint(page),0,'canvas matches a full repaint after redo');
+  await page.setViewportSize({width:932,height:430});await page.waitForTimeout(300);assert.equal(await inkMatchesFullRepaint(page),0,'canvas matches a full repaint after rotation');
+  await page.setViewportSize({width:430,height:932});await page.waitForTimeout(300);ok('pencil, eraser, undo, redo, rotation: canvas identical to a full repaint');
+
+  assert.deepEqual(errors,[],'no page errors');
+  for(const m of report)console.log(name+': PASS '+m);
+  await context.close();
+ }finally{await browser.close()}
+}
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
+ try{for(const [name,engine] of [['chromium',chromium],['webkit',webkit]])await run(engine,name,url)}finally{server.close()}
+})().catch(e=>{console.error(e);process.exit(1)});
