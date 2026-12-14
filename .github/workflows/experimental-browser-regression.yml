@@ -1,7 +1,7 @@
 name: Experimental browser regression
 on:
   push:
-    branches: [experiment/v61-stability-audit]
+    branches: [experiment/v62-pencil-history]
   workflow_dispatch:
 permissions:
   contents: read
