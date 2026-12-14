@@ -656,6 +656,9 @@ function pointInElement(e,el){if(!el||el.hidden)return false;const r=el.getBound
 function interfaceAtPoint(e){return pointInElement(e,strip)||panels.some(p=>pointInElement(e,p.panel))||pointInElement(e,document.querySelector('#sk-master-menu'))||pointInElement(e,document.querySelector('.sk-master-shade'))||pointInElement(e,refreshShade)}
 // An explicit, non-drawing separator makes the touch boundary visible.
 const inputBoundary=document.createElement('div');inputBoundary.id='sk-input-boundary';inputBoundary.setAttribute('aria-hidden','true');inputBoundary.style.cssText='height:12px;flex:0 0 12px;background:#e3e6e8;border-bottom:1px solid #c5cbd0;position:relative;z-index:39999;touch-action:manipulation';stage.before(inputBoundary);
+// The separator is inert: WebKit may retarget a native touch-generated click to a nearby button.
+// Cancel native touch defaults here, before compatibility mouse/click synthesis.
+for(const type of ['touchstart','touchend'])inputBoundary.addEventListener(type,e=>{if(e.cancelable)e.preventDefault();e.stopPropagation()},{passive:false});
 const touchTrace=[];
 function traceInput(e){const r=strip.getBoundingClientRect(),p=stage.getBoundingClientRect(),target=e.target.closest?.('button')||e.target;touchTrace.push({event:e.type,target:target.getAttribute?.('aria-label')||target.id||target.tagName,x:Math.round(e.clientX),y:Math.round(e.clientY),toolbarBottom:Math.round(r.bottom),canvasTop:Math.round(p.top),hit:document.elementFromPoint(e.clientX,e.clientY)?.closest('button')?.getAttribute('aria-label')||document.elementFromPoint(e.clientX,e.clientY)?.id||''});if(touchTrace.length>12)touchTrace.shift()}
 document.addEventListener('pointerdown',traceInput,true);
