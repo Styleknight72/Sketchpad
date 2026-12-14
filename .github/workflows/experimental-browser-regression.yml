@@ -1,7 +1,7 @@
 name: Experimental browser regression
 on:
   push:
-    branches: [experiment/v62-pencil-history]
+    branches: [experiment/v63-touch-boundary]
   workflow_dispatch:
 permissions:
   contents: read
