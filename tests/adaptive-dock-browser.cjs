@@ -15,20 +15,27 @@ async function run(engine,url){
   const errors=[],dialogs=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{dialogs.push(d.message());await d.accept()});
   await page.goto(url);const menu=page.locator('#sk-master-tools'),dock=page.locator('#sk-current-tools'),buttons=dock.locator('button');
   await menu.waitFor();await page.waitForFunction(()=>document.querySelector('#sk-current-tools')?.getAttribute('aria-label')?.includes('available slots'));
-  for(const [i,name] of tools.entries()){await menu.click();await page.getByRole('button',{name:i<5?'Add and select '+name:'Open '+name+' tool window',exact:true}).click();if(i>=5)await page.getByRole('button',{name:'Close '+name,exact:true}).click()}
-  const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sk-current-tools-v1')||'[]'));
-  assert.deepEqual(await stored(),tools);
-  const compact=await buttons.count();assert(compact>0&&compact<tools.length);
+  const names=()=>buttons.evaluateAll(bs=>bs.map(b=>b.dataset.toolName));
+  const highlight=()=>dock.locator('[data-last-used=true]').evaluateAll(bs=>bs.map(b=>b.dataset.toolName));
+  const defaults=['Pencil','Ballpoint','Eraser','Primitives','Layers','Equipment','Transform','Text','Smart Connect'];
+  await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===5);
+  assert.deepEqual(await names(),defaults.slice(0,5));
   const checkBounds=async()=>{const overflow=await dock.evaluate(d=>{const r=d.getBoundingClientRect();return [...d.querySelectorAll('button')].some(b=>{const t=b.getBoundingClientRect();return t.right>r.right+1||t.left<r.left-1})});assert.equal(overflow,false)};
   await checkBounds();
-  await page.setViewportSize({width:932,height:430});await page.waitForFunction(n=>document.querySelectorAll('#sk-current-tools button').length>n,compact);await checkBounds();assert.deepEqual(await stored(),tools);
-  await page.setViewportSize({width:1366,height:1024});await page.waitForFunction(n=>document.querySelectorAll('#sk-current-tools button').length===n,tools.length);await checkBounds();
-  await page.setViewportSize({width:430,height:932});await page.waitForFunction(n=>document.querySelectorAll('#sk-current-tools button').length===n,compact);assert.deepEqual(await stored(),tools);
-  await menu.click();await page.getByRole('button',{name:'Add and select Pencil',exact:true}).click();
+  await page.setViewportSize({width:932,height:430});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);assert.deepEqual(await names(),defaults);await checkBounds();
+  await dock.locator('[data-tool-name="Pencil"]').click();await page.waitForFunction(()=>document.querySelector('[data-tool-name="Pencil"]').dataset.lastUsed==='true');assert.deepEqual(await highlight(),['Pencil']);
+  await dock.locator('[data-tool-name="Equipment"]').click();await page.waitForFunction(()=>document.querySelector('[data-tool-name="Equipment"]').dataset.lastUsed==='true');assert.deepEqual(await highlight(),['Equipment']);await page.getByRole('button',{name:'Close Equipment',exact:true}).click();
+  await page.setViewportSize({width:430,height:932});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===5);assert.deepEqual(await highlight(),['Equipment']);assert((await names()).includes('Equipment'));
+  await page.setViewportSize({width:932,height:430});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);assert.deepEqual(await names(),defaults);
+  await dock.locator('[data-tool-name="Layers"]').dblclick();await page.getByRole('button',{name:'Add and select Highlighter',exact:true}).click();assert.equal((await names())[4],'Highlighter');assert.deepEqual(await highlight(),['Equipment']);
+  await page.setViewportSize({width:1366,height:1024});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);await checkBounds();
+  await menu.click();await page.getByRole('button',{name:'Add and select Pencil',exact:true}).click();assert.deepEqual(await highlight(),['Pencil']);
+  const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sk-current-tools-v1')||'[]'));
+  const expected=defaults.slice();expected[4]='Highlighter';assert.deepEqual(await stored(),expected);
   const rect=await page.locator('#pad').boundingBox();await page.mouse.move(rect.x+40,rect.y+80);await page.mouse.down();await page.mouse.move(rect.x+130,rect.y+120,{steps:8});await page.mouse.up();
   await page.waitForFunction(()=>strokes.length===1);await page.locator('.sk-dock-history button[aria-label="Undo"]').click();await page.waitForFunction(()=>strokes.length===0);await page.locator('.sk-dock-history button[aria-label="Redo"]').click();await page.waitForFunction(()=>strokes.length===1);
   await menu.click();await page.locator('#sk-refresh').click();await page.waitForFunction(()=>!document.querySelector('#sk-refresh').disabled,{},{timeout:30000});assert(dialogs.some(d=>d.includes('latest published')));
-  await page.reload();await page.waitForFunction(n=>document.querySelector('#sk-master-tools')?.getAttribute('aria-label')==='Tools, build '+n,build);assert.deepEqual(await stored(),tools);
+  await page.reload();await page.waitForFunction(n=>document.querySelector('#sk-master-tools')?.getAttribute('aria-label')==='Tools, build '+n,build);assert.deepEqual(await stored(),expected);assert.deepEqual(await highlight(),['Pencil']);
   assert.deepEqual(errors,[]);console.log(engine.name()+': PASS portrait/landscape/tablet sizing, persistence, drawing, Undo/Redo, Refresh, reload');
  }finally{await browser.close()}
 }
