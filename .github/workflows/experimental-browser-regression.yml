@@ -1,7 +1,7 @@
 name: Experimental browser regression
 on:
   push:
-    branches: [experiment/v64-rotation-layout, experiment/v65-stabilize-v63]
+    branches: [experiment/v64-rotation-layout, experiment/v65-stabilize-v63, experiment/v65-webkit-root-cause]
   workflow_dispatch:
 permissions:
   contents: read
