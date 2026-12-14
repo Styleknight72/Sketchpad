@@ -34,8 +34,27 @@ async function run(engine,url){
   const expected=defaults.slice();expected[4]='Highlighter';assert.deepEqual(await stored(),expected);
   const rect=await page.locator('#pad').boundingBox();await page.mouse.move(rect.x+40,rect.y+80);await page.mouse.down();await page.mouse.move(rect.x+130,rect.y+120,{steps:8});await page.mouse.up();
   await page.waitForFunction(()=>strokes.length===1);await page.locator('.sk-dock-history button[aria-label="Undo"]').click();await page.waitForFunction(()=>strokes.length===0);await page.locator('.sk-dock-history button[aria-label="Redo"]').click();await page.waitForFunction(()=>strokes.length===1);
+  // Touchscreen taps (not mouse clicks) exercise WebKit and Chromium event dispatch.
+  const undo=page.locator('.sk-dock-history button[aria-label="Undo"]'),redo=page.locator('.sk-dock-history button[aria-label="Redo"]');
+  const tap=async locator=>{const r=await locator.boundingBox();assert(r);await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2)};
+  await tap(menu);await tap(undo);await page.waitForFunction(()=>strokes.length===0);assert.equal(await page.locator('#sk-master-menu').isVisible(),false);
+  await tap(redo);await page.waitForFunction(()=>strokes.length===1);
+  for(let i=0;i<8;i++){await page.touchscreen.tap(rect.x+50+i*12,rect.y+160);await page.waitForFunction(n=>strokes.length===n,i+2)}
+  for(let i=9;i>0;i--){await tap(undo);await page.waitForFunction(n=>strokes.length===n,i-1)}
+  for(let i=1;i<=9;i++){await tap(redo);await page.waitForFunction(n=>strokes.length===n,i)}
+  await tap(menu);await tap(page.getByRole('button',{name:'Open Primitives tool window',exact:true}));await tap(page.getByRole('button',{name:'Rectangle',exact:true}));
+  const objs=page.locator('#objects g[data-o]');await objs.first().waitFor();
+  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
+  await tap(redo);await objs.first().waitFor();
+  await tap(menu);await tap(page.getByRole('button',{name:'Open Equipment tool window',exact:true}));await tap(page.getByRole('button',{name:'Close Equipment',exact:true}));
+  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
+  await tap(redo);await objs.first().waitFor();
+  assert.equal(await page.evaluate(()=>strokes.length),9);
+  await page.setViewportSize({width:430,height:932});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===5);
+  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);await tap(redo);await objs.first().waitFor();
+  await page.setViewportSize({width:1366,height:1024});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
   await menu.click();await page.locator('#sk-refresh').click();await page.waitForFunction(()=>!document.querySelector('#sk-refresh').disabled,{},{timeout:30000});assert(dialogs.some(d=>d.includes('latest published')));
-  await page.reload();await page.waitForFunction(n=>document.querySelector('#sk-master-tools')?.getAttribute('aria-label')==='Tools, build '+n,build);assert.deepEqual(await stored(),expected);assert.deepEqual(await highlight(),['Pencil']);
+  await page.reload();await page.waitForFunction(n=>document.querySelector('#sk-master-tools')?.getAttribute('aria-label')==='Tools, build '+n,build);assert.deepEqual(await stored(),expected);assert.deepEqual(await highlight(),['Equipment']);
   assert.deepEqual(errors,[]);console.log(engine.name()+': PASS portrait/landscape/tablet sizing, persistence, drawing, Undo/Redo, Refresh, reload');
  }finally{await browser.close()}
 }
