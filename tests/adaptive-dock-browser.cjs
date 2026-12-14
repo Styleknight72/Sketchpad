@@ -97,7 +97,7 @@ async function run(engine,url){
   const bounds=await undo.boundingBox();const boundary=await page.locator('#sk-input-boundary').boundingBox(),canvas=await page.locator('#pad').boundingBox();assert(boundary.y>=bounds.y+bounds.height-1);assert(canvas.y>=boundary.y+boundary.height-1);
   await page.touchscreen.tap(bounds.x+bounds.width/2,bounds.y+bounds.height-5);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);assert.equal(await page.evaluate(()=>strokes.length),9);
   await tap(redo);await objs.first().waitFor();assert.equal(await page.evaluate(()=>strokes.length),9);
-  await page.touchscreen.tap(bounds.x+bounds.width/2,boundary.y+boundary.height/2);assert.equal(await page.evaluate(()=>strokes.length),9);
+  await page.touchscreen.tap(bounds.x+bounds.width/2,boundary.y+boundary.height/2);assert.equal(await page.evaluate(()=>strokes.length),9);assert.equal(await objs.count(),1,'separator must not trigger Undo');
   await page.setViewportSize({width:1366,height:1024});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
   // Simulate standalone iOS with zero native safe-area inset. Repeat the reported sequence.
   await page.evaluate(()=>document.documentElement.classList.add('sk-ios-standalone'));
@@ -105,6 +105,7 @@ async function run(engine,url){
     await page.setViewportSize({width:430,height:932});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===5);
     await page.waitForFunction(()=>document.querySelector('.sk-master-toolbar').getBoundingClientRect().top>=64);
     const r=await undo.boundingBox();assert(r.y>=64);assert.equal(await page.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('[data-history-command="undo"]'),{x:r.x+r.width/2,y:r.y+r.height/2}),true);
+    assert.equal(await page.evaluate(()=>{const edge=document.querySelector('#sk-status-edge'),r=edge.getBoundingClientRect(),toolbar=document.querySelector('.sk-master-toolbar').getBoundingClientRect(),style=getComputedStyle(edge);return r.top===0&&r.left===0&&Math.abs(r.width-innerWidth)<=1&&Math.abs(r.bottom-toolbar.top)<=1&&style.position==='fixed'&&style.pointerEvents==='none'&&style.backgroundColor==='rgb(227, 230, 232)'&&style.display!=='none'}),true,'opaque status edge stays above toolbar without intercepting input');
     await page.evaluate(cycle=>window.__skTrace('standalone:before-undo',{cycle}),cycle);
     await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
     await page.evaluate(()=>window.__skTrace('standalone:before-redo'));
@@ -113,6 +114,7 @@ async function run(engine,url){
     console.log('ROTATION TRACE '+engine.name()+' '+cycle+' '+JSON.stringify(await page.evaluate(()=>window.__skTraceBuffer.slice(-35))));
     await page.setViewportSize({width:932,height:430});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
     assert.equal(await page.evaluate(()=>parseFloat(getComputedStyle(document.body).paddingTop)),0);
+    assert.equal(await page.locator('#sk-status-edge').isVisible(),false,'portrait status edge must not cover landscape controls');
     assert.equal(await page.evaluate(()=>strokes.length),9);
   }
   await page.setViewportSize({width:1366,height:1024});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
