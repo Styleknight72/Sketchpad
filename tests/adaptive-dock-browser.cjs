@@ -23,6 +23,13 @@ const build=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/name="sk
 const tools=['Pencil','Ballpoint','Calligraphy pen','Highlighter','Eraser','Equipment','Primitives','Layers','Transform','File'];
 async function run(engine,url){
  const browser=await engine.launch({headless:true});try{
+  // Model a native standalone cold launch with zero CSS safe-area inset: no duplicated top padding.
+  const cold=await browser.newPage({viewport:{width:430,height:932},hasTouch:true,deviceScaleFactor:3,isMobile:true});
+  try{
+   await cold.addInitScript(()=>{Object.defineProperty(navigator,'standalone',{value:true,configurable:true});window.__skTrace=()=>{}});
+   await cold.goto(url);await cold.locator('#sk-master-tools').waitFor();
+   assert.equal(await cold.evaluate(()=>{const root=document.documentElement,edge=document.querySelector('#sk-status-edge'),bar=document.querySelector('.sk-master-toolbar');return root.classList.contains('sk-ios-standalone')&&!root.classList.contains('sk-rotated')&&parseFloat(getComputedStyle(document.body).paddingTop)===0&&bar.getBoundingClientRect().top===0&&getComputedStyle(edge).position==='fixed'&&getComputedStyle(edge).pointerEvents==='none'}),true,'cold launch must not duplicate native top clearance');
+  }finally{await cold.close()}
   const page=await browser.newPage({viewport:{width:430,height:932},hasTouch:true,deviceScaleFactor:3,isMobile:true});
   const errors=[],dialogs=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{dialogs.push(d.message());await d.accept()});
   await page.addInitScript(()=>{
@@ -118,7 +125,18 @@ async function run(engine,url){
     assert.equal(await page.evaluate(()=>strokes.length),9);
   }
   await page.setViewportSize({width:1366,height:1024});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
-  await menu.click();await page.locator('#sk-refresh').click();await page.waitForFunction(()=>!document.querySelector('#sk-refresh').disabled,{},{timeout:30000});assert(dialogs.some(d=>d.includes('latest published')));
+  // Refresh the current build for real, retaining drawing, object Redo, dock and preferences.
+  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
+  assert.equal(await redo.getAttribute('data-available'),'true');
+  const beforeRefresh=await page.evaluate(()=>{window.__skBeforeRefresh=true;return JSON.stringify(strokes)});
+  await menu.click();
+  await Promise.all([page.waitForEvent('framenavigated',{predicate:f=>f===page.mainFrame()&&f.url().includes('sk-recover='),timeout:45000}),page.locator('#sk-refresh').click()]);
+  await page.waitForFunction(()=>!window.__skBeforeRefresh&&!new URL(location.href).searchParams.has('sk-recover')&&document.querySelector('#sk-refresh')&&!document.querySelector('#sk-refresh').disabled&&strokes.length===9,{},{timeout:45000});
+  assert.equal(await page.evaluate(()=>JSON.stringify(strokes)),beforeRefresh);
+  assert.equal(await objs.count(),0);assert.equal(await redo.getAttribute('data-available'),'true');
+  assert(dialogs.some(d=>d.includes('SketchPad refreshed')&&d.includes('Your drawing was restored')));
+  await tap(redo);await objs.first().waitFor();assert.equal(await page.evaluate(()=>JSON.stringify(strokes)),beforeRefresh);
+  assert.deepEqual(await stored(),expected);assert.deepEqual(await highlight(),['Pencil']);
   await page.reload();await page.waitForFunction(n=>document.querySelector('#sk-master-tools')?.getAttribute('aria-label')==='Tools, build '+n,build);assert.deepEqual(await stored(),expected);assert.deepEqual(await highlight(),['Pencil']);
   assert.deepEqual(errors,[]);console.log(engine.name()+': PASS portrait/landscape/tablet sizing, persistence, drawing, Undo/Redo, Refresh, reload');
  }finally{await browser.close()}
