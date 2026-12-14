@@ -1,7 +1,7 @@
 name: Experimental browser regression
 on:
   push:
-    branches: [experiment/v60-toolbox-presets]
+    branches: [experiment/v61-stability-audit]
   workflow_dispatch:
 permissions:
   contents: read
