@@ -6,13 +6,37 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const root=path.resolve(__dirname,'..');
 const files={'/':'index.html','/index.html':'index.html','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest','/icon.svg':'icon.svg','/apple-touch-icon.png':'apple-touch-icon.png'};
 const types={'.html':'text/html','.js':'application/javascript','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png'};
-const server=http.createServer((req,res)=>{const name=files[new URL(req.url,'http://localhost').pathname];if(!name){res.writeHead(404).end();return}res.writeHead(200,{'Content-Type':types[path.extname(name)],'Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(root,name)))});
+const server=http.createServer((req,res)=>{const name=files[new URL(req.url,'http://localhost').pathname];if(!name){res.writeHead(404).end();return}res.writeHead(200,{'Content-Type':types[path.extname(name)],'Cache-Control':'no-store'});res.end(name==='index.html'?instrumentHTML(fs.readFileSync(path.join(root,name),'utf8')):fs.readFileSync(path.join(root,name)))});
+// Diagnostic-only instrumentation of the HTML served by this test.
+function instrumentHTML(html){
+ const edits=[
+  ['function runHistoryCommand(command){','function runHistoryCommand(command){\n window.__skTrace("command:before",{command,past:past.length,future:future.length,strokes:strokes.length,items:items.length});'],
+  ['  syncHistoryButtons();\n }\n get(\'undo\')','  syncHistoryButtons();\n window.__skTrace("command:after",{command,past:past.length,future:future.length,strokes:strokes.length,items:items.length});\n }\n get(\'undo\')'],
+  ['function completeHistory(q,e){','function completeHistory(q,e){\n window.__skTrace("complete",{command:q?.button?.dataset.historyCommand,done:q?.done,cancelled:q?.cancelled,busy:refreshBusy,hit:historyHit(e)?.dataset.historyCommand,distance:q?Math.hypot(e.clientX-q.x,e.clientY-q.y):null,x:e.clientX,y:e.clientY});'],
+  ['function resetHistoryContacts(){','function resetHistoryContacts(event){window.__skTrace("reset",{event:event?.type,pointer:historyContact?.id,touch:historyTouch?.id});'],
+  ['function stopHistoryEvent(e){','function stopHistoryEvent(e){window.__skTrace("suppress",{event:e.type,pointer:historyContact?.id,touch:historyTouch?.id,pointerCommand:historyContact?.q.button.dataset.historyCommand,touchCommand:historyTouch?.q.button.dataset.historyCommand});']
+ ];
+ for(const [a,b] of edits){assert.equal(html.split(a).length,2,'diagnostic anchor: '+a);html=html.replace(a,b)}
+ return html;
+}
 const build=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/name="sketchpad-build" content="(\d+)"/)[1];
 const tools=['Pencil','Ballpoint','Calligraphy pen','Highlighter','Eraser','Equipment','Primitives','Layers','Transform','File'];
 async function run(engine,url){
  const browser=await engine.launch({headless:true});try{
   const page=await browser.newPage({viewport:{width:430,height:932},hasTouch:true,deviceScaleFactor:3,isMobile:true});
   const errors=[],dialogs=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{dialogs.push(d.message());await d.accept()});
+  await page.addInitScript(()=>{
+   const trace=[];window.__skTrace=(kind,data={})=>{trace.push({kind,t:Math.round(performance.now()),...data});if(trace.length>240)trace.shift()};window.__skTraceBuffer=trace;
+   const describe=el=>el?.closest?.('button')?.getAttribute('aria-label')||el?.id||el?.tagName||null;
+   for(const type of ['pointerdown','pointerup','pointercancel','gotpointercapture','lostpointercapture','touchstart','touchend','touchcancel','click','resize','orientationchange','blur']){
+    window.addEventListener(type,e=>{
+     const p=e.changedTouches?.[0]||e,x=p.clientX,y=p.clientY;
+     const data={event:type,target:describe(e.target),hit:Number.isFinite(x)?describe(document.elementFromPoint(x,y)):null,x,y,pointerId:e.pointerId,pointerType:e.pointerType,touchId:p.identifier,touchCount:e.touches?.length,detail:e.detail,view:[innerWidth,innerHeight],toolbar:document.querySelector('.sk-master-toolbar')?.getBoundingClientRect().toJSON()};
+     window.__skTrace('event:capture',data);
+     queueMicrotask(()=>window.__skTrace('event:after',{event:type,prevented:e.defaultPrevented,target:data.target}));
+    },{capture:true,passive:true});
+   }
+  });
   await page.goto(url);const menu=page.locator('#sk-master-tools'),dock=page.locator('#sk-current-tools'),buttons=dock.locator('button');
   await menu.waitFor();await page.waitForFunction(()=>document.querySelector('#sk-current-tools')?.getAttribute('aria-label')?.includes('available slots'));
   const names=()=>buttons.evaluateAll(bs=>bs.map(b=>b.dataset.toolName));
@@ -81,9 +105,12 @@ async function run(engine,url){
     await page.setViewportSize({width:430,height:932});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===5);
     await page.waitForFunction(()=>document.querySelector('.sk-master-toolbar').getBoundingClientRect().top>=64);
     const r=await undo.boundingBox();assert(r.y>=64);assert.equal(await page.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('[data-history-command="undo"]'),{x:r.x+r.width/2,y:r.y+r.height/2}),true);
+    await page.evaluate(cycle=>window.__skTrace('standalone:before-undo',{cycle}),cycle);
     await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
+    await page.evaluate(()=>window.__skTrace('standalone:before-redo'));
     await tap(redo);
-    try{await objs.first().waitFor({timeout:5000})}catch(e){console.error('rotation redo failure',engine.name(),cycle,await page.evaluate(()=>({touches:document.querySelector('.sk-master-toolbar').getBoundingClientRect().toJSON(),undo:document.querySelector('[data-history-command="undo"]').title,redo:document.querySelector('[data-history-command="redo"]').title,strokes:strokes.length,objects:document.querySelectorAll('#objects g[data-o]').length})));throw e}
+    try{await objs.first().waitFor({timeout:5000})}catch(e){console.error('INPUT TRACE '+JSON.stringify(await page.evaluate(()=>window.__skTraceBuffer)));console.error('rotation redo failure',engine.name(),cycle,await page.evaluate(()=>({touches:document.querySelector('.sk-master-toolbar').getBoundingClientRect().toJSON(),undo:document.querySelector('[data-history-command="undo"]').title,redo:document.querySelector('[data-history-command="redo"]').title,strokes:strokes.length,objects:document.querySelectorAll('#objects g[data-o]').length})));throw e}
+    console.log('ROTATION TRACE '+engine.name()+' '+cycle+' '+JSON.stringify(await page.evaluate(()=>window.__skTraceBuffer.slice(-35))));
     await page.setViewportSize({width:932,height:430});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
     assert.equal(await page.evaluate(()=>parseFloat(getComputedStyle(document.body).paddingTop)),0);
     assert.equal(await page.evaluate(()=>strokes.length),9);
