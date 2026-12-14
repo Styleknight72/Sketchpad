@@ -485,6 +485,9 @@ function installMasterTools(){
  function replaceTool(oldName,newName){
   if(!isDockable(newName)||!docked.includes(oldName)||!visibleTools().includes(oldName))return false;
   if(oldName===newName)return true;
+  // If a temporarily exposed overflow tool is replaced, anchor it in the visible slot first.
+  const slot=visibleTools().indexOf(oldName),original=docked.indexOf(oldName);
+  if(original!==slot){[docked[slot],docked[original]]=[docked[original],docked[slot]]}
   const from=docked.indexOf(oldName),to=docked.indexOf(newName);
   if(to>=0){[docked[from],docked[to]]=[docked[to],docked[from]]}
   else{docked[from]=newName;recent=recent.filter(n=>n!==oldName);if(lastUsed===oldName)lastUsed=null}
