@@ -62,6 +62,12 @@ async function run(engine,url){
   await tap(redo);await objs.first().waitFor();
   assert.equal(await redo.getAttribute('data-available'),'false');
   assert.equal(await page.evaluate(()=>drawTool),'pencil');
+  // Reproduce the reported symptom by deliberately dispatching a canvas-targeted
+  // pointer at toolbar coordinates. It must execute history without adding ink.
+  const wrongTargetTap=async locator=>{const r=await locator.boundingBox();await page.evaluate(({x,y})=>{const pad=document.querySelector('#pad');for(const type of ['pointerdown','pointerup'])pad.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:81,pointerType:'touch',button:0,clientX:x,clientY:y}))},{x:r.x+r.width/2,y:r.y+r.height/2})};
+  await wrongTargetTap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);assert.equal(await page.evaluate(()=>strokes.length),9);
+  await wrongTargetTap(redo);await objs.first().waitFor();assert.equal(await page.evaluate(()=>strokes.length),9);
+  const hit=await undo.boundingBox();assert.equal(await page.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('[data-history-command="undo"]'),{x:hit.x+hit.width/2,y:hit.y+hit.height/2}),true);
   await menu.click();await page.locator('#sk-refresh').click();await page.waitForFunction(()=>!document.querySelector('#sk-refresh').disabled,{},{timeout:30000});assert(dialogs.some(d=>d.includes('latest published')));
   await page.reload();await page.waitForFunction(n=>document.querySelector('#sk-master-tools')?.getAttribute('aria-label')==='Tools, build '+n,build);assert.deepEqual(await stored(),expected);assert.deepEqual(await highlight(),['Pencil']);
   assert.deepEqual(errors,[]);console.log(engine.name()+': PASS portrait/landscape/tablet sizing, persistence, drawing, Undo/Redo, Refresh, reload');
