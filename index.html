@@ -650,18 +650,20 @@ installMasterTools();
 function pointInElement(e,el){if(!el||el.hidden)return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom}
 function interfaceAtPoint(e){return pointInElement(e,strip)||panels.some(p=>pointInElement(e,p.panel))||pointInElement(e,document.querySelector('#sk-master-menu'))||pointInElement(e,document.querySelector('.sk-master-shade'))||pointInElement(e,refreshShade)}
 canStartInk=e=>pointInElement(e,stage)&&!interfaceAtPoint(e);
-let misroutedHistory=null;
+let misroutedHistory=null,suppressHistoryClick=null;
 function historyHit(e){return [...historyBar.children].find(b=>pointInElement(e,b))}
 document.addEventListener('pointerdown',e=>{
+ suppressHistoryClick=null;
  if(refreshBusy||e.button!==0||!(e.target===pad||svg.contains(e.target)))return;
  const button=historyHit(e);
- if(button){misroutedHistory={id:e.pointerId,button};e.preventDefault();e.stopImmediatePropagation()}
+ if(button){misroutedHistory={id:e.pointerId,button};activePointers.delete(e.pointerId);e.preventDefault();e.stopImmediatePropagation()}
 },true);
 for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e=>{
  if(misroutedHistory?.id!==e.pointerId)return;
- const button=misroutedHistory.button;misroutedHistory=null;e.preventDefault();e.stopImmediatePropagation();
- if(event==='pointerup'&&historyHit(e)===button&&!refreshBusy){document.dispatchEvent(new Event('sk-dismiss-tools'));runHistoryCommand(button.dataset.historyCommand)}
+ const button=misroutedHistory.button;misroutedHistory=null;activePointers.delete(e.pointerId);e.preventDefault();e.stopImmediatePropagation();
+ if(event==='pointerup'&&historyHit(e)===button&&!refreshBusy){suppressHistoryClick={button,until:performance.now()+500};document.dispatchEvent(new Event('sk-dismiss-tools'));runHistoryCommand(button.dataset.historyCommand)}
 },true);
+document.addEventListener('click',e=>{if(suppressHistoryClick&&performance.now()<suppressHistoryClick.until&&historyHit(e)===suppressHistoryClick.button){suppressHistoryClick=null;e.preventDefault();e.stopImmediatePropagation()}},true);
 window.addEventListener('blur',()=>{misroutedHistory=null});
 // The lettering alone is the About control; the emblem stays decorative.
 function installVersionInfo(){
