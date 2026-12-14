@@ -75,6 +75,19 @@ async function run(engine,url){
   await tap(redo);await objs.first().waitFor();assert.equal(await page.evaluate(()=>strokes.length),9);
   await page.touchscreen.tap(bounds.x+bounds.width/2,boundary.y+boundary.height/2);assert.equal(await page.evaluate(()=>strokes.length),9);
   await page.setViewportSize({width:1366,height:1024});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
+  // Simulate standalone iOS with zero native safe-area inset. Repeat the reported sequence.
+  await page.evaluate(()=>document.documentElement.classList.add('sk-ios-standalone'));
+  for(let cycle=0;cycle<4;cycle++){
+    await page.setViewportSize({width:430,height:932});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===5);
+    await page.waitForFunction(()=>document.querySelector('.sk-master-toolbar').getBoundingClientRect().top>=64);
+    const r=await undo.boundingBox();assert(r.y>=64);assert.equal(await page.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('[data-history-command="undo"]'),{x:r.x+r.width/2,y:r.y+r.height/2}),true);
+    await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
+    await tap(redo);await objs.first().waitFor();
+    await page.setViewportSize({width:932,height:430});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
+    assert.equal(await page.evaluate(()=>parseFloat(getComputedStyle(document.body).paddingTop)),0);
+    assert.equal(await page.evaluate(()=>strokes.length),9);
+  }
+  await page.setViewportSize({width:1366,height:1024});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
   await menu.click();await page.locator('#sk-refresh').click();await page.waitForFunction(()=>!document.querySelector('#sk-refresh').disabled,{},{timeout:30000});assert(dialogs.some(d=>d.includes('latest published')));
   await page.reload();await page.waitForFunction(n=>document.querySelector('#sk-master-tools')?.getAttribute('aria-label')==='Tools, build '+n,build);assert.deepEqual(await stored(),expected);assert.deepEqual(await highlight(),['Pencil']);
   assert.deepEqual(errors,[]);console.log(engine.name()+': PASS portrait/landscape/tablet sizing, persistence, drawing, Undo/Redo, Refresh, reload');
