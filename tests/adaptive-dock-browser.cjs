@@ -11,7 +11,7 @@ const server=http.createServer((req,res)=>{const name=files[new URL(req.url,'htt
 function instrumentHTML(html){
  const edits=[
   ['function runHistoryCommand(command){','function runHistoryCommand(command){\n window.__skTrace("command:before",{command,past:past.length,future:future.length,strokes:strokes.length,items:items.length});'],
-  ['  syncHistoryButtons();\n }\n get(\'undo\')','  syncHistoryButtons();\n window.__skTrace("command:after",{command,past:past.length,future:future.length,strokes:strokes.length,items:items.length});\n }\n get(\'undo\')'],
+  [" syncHistoryButtons();\n}\nget('undo')"," syncHistoryButtons();\n window.__skTrace('command:after',{command,past:past.length,future:future.length,strokes:strokes.length,items:items.length});\n}\nget('undo')"],
   ['function completeHistory(q,e){','function completeHistory(q,e){\n window.__skTrace("complete",{command:q?.button?.dataset.historyCommand,done:q?.done,cancelled:q?.cancelled,busy:refreshBusy,hit:historyHit(e)?.dataset.historyCommand,distance:q?Math.hypot(e.clientX-q.x,e.clientY-q.y):null,x:e.clientX,y:e.clientY});'],
   ['function resetHistoryContacts(){','function resetHistoryContacts(event){window.__skTrace("reset",{event:event?.type,pointer:historyContact?.id,touch:historyTouch?.id});'],
   ['function stopHistoryEvent(e){','function stopHistoryEvent(e){window.__skTrace("suppress",{event:e.type,pointer:historyContact?.id,touch:historyTouch?.id,pointerCommand:historyContact?.q.button.dataset.historyCommand,touchCommand:historyTouch?.q.button.dataset.historyCommand});']
