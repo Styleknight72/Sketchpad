@@ -82,7 +82,8 @@ async function run(engine,url){
     await page.waitForFunction(()=>document.querySelector('.sk-master-toolbar').getBoundingClientRect().top>=64);
     const r=await undo.boundingBox();assert(r.y>=64);assert.equal(await page.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('[data-history-command="undo"]'),{x:r.x+r.width/2,y:r.y+r.height/2}),true);
     await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
-    await tap(redo);await objs.first().waitFor();
+    await tap(redo);
+    try{await objs.first().waitFor({timeout:5000})}catch(e){console.error('rotation redo failure',engine.name(),cycle,await page.evaluate(()=>({touches:document.querySelector('.sk-master-toolbar').getBoundingClientRect().toJSON(),undo:document.querySelector('[data-history-command="undo"]').title,redo:document.querySelector('[data-history-command="redo"]').title,strokes:strokes.length,objects:document.querySelectorAll('#objects g[data-o]').length})));throw e}
     await page.setViewportSize({width:932,height:430});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
     assert.equal(await page.evaluate(()=>parseFloat(getComputedStyle(document.body).paddingTop)),0);
     assert.equal(await page.evaluate(()=>strokes.length),9);
