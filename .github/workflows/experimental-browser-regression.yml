@@ -1,7 +1,7 @@
 name: Experimental browser regression
 on:
   push:
-    branches: [experiment/v59-adaptive-dock]
+    branches: [experiment/v60-toolbox-presets]
   workflow_dispatch:
 permissions:
   contents: read
