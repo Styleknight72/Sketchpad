@@ -44,6 +44,9 @@ async function run(engine,name,url){
   await openDrawing();await tapAt(page.getByRole('button',{name:'Minimize Drawing'}));assert.equal(await minimized(),true,'one tap minimizes once, not twice');
   await tapAt(page.getByRole('button',{name:'Restore Drawing'}));await tapAt(page.getByRole('button',{name:'Close Drawing'}));assert.equal(await drawingOpen(),false,'× closes with a normal tap');
   await openDrawing();await page.getByRole('button',{name:'Close Drawing'}).click();assert.equal(await drawingOpen(),false,'× closes with a mouse click');
+  // A deliberate click right after a touch on × must not be mistaken for that touch's own click.
+  await openDrawing();await tapAt(page.getByRole('button',{name:'Close Drawing'}));await page.evaluate(()=>{document.querySelector('[aria-label="Close Drawing"]').closest('.skpanel').hidden=false});
+  await page.getByRole('button',{name:'Close Drawing'}).click({delay:0});assert.equal(await drawingOpen(),false,'a mouse click straight after a touch still closes');
   ok('tool window × and − work by touch (also when the click is lost) and by mouse');
 
   // 1. Three camera photos: the object layer stays small and dragging stays fast.
