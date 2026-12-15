@@ -106,12 +106,12 @@ async function run(engine,url){
   await tap(redo);await objs.first().waitFor();assert.equal(await page.evaluate(()=>strokes.length),9);
   await page.touchscreen.tap(bounds.x+bounds.width/2,boundary.y+boundary.height/2);assert.equal(await page.evaluate(()=>strokes.length),9);assert.equal(await objs.count(),1,'separator must not trigger Undo');
   await page.setViewportSize({width:1366,height:1024});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
-  // Simulate standalone iOS with zero native safe-area inset. Repeat the reported sequence.
-  await page.evaluate(()=>document.documentElement.classList.add('sk-ios-standalone'));
+  // Simulate standalone iOS reporting a zero safe-area inset after rotation, with the 59 px status-bar inset measured at startup. Repeat the reported sequence.
+  await page.evaluate(()=>{document.documentElement.classList.add('sk-ios-standalone');document.documentElement.style.setProperty('--sk-portrait-inset','59px')});
   for(let cycle=0;cycle<4;cycle++){
     await page.setViewportSize({width:430,height:932});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===5);
-    await page.waitForFunction(()=>document.querySelector('.sk-master-toolbar').getBoundingClientRect().top>=64);
-    const r=await undo.boundingBox();assert(r.y>=64);assert.equal(await page.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('[data-history-command="undo"]'),{x:r.x+r.width/2,y:r.y+r.height/2}),true);
+    await page.waitForFunction(()=>document.querySelector('.sk-master-toolbar').getBoundingClientRect().top===59);
+    const r=await undo.boundingBox();assert(r.y>=59&&r.y<64+10,'toolbar sits under the real status-bar inset, without a second band');assert.equal(await page.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('[data-history-command="undo"]'),{x:r.x+r.width/2,y:r.y+r.height/2}),true);
     assert.equal(await page.evaluate(()=>{const edge=document.querySelector('#sk-status-edge'),r=edge.getBoundingClientRect(),toolbar=document.querySelector('.sk-master-toolbar').getBoundingClientRect(),style=getComputedStyle(edge);return r.top===0&&r.left===0&&Math.abs(r.width-innerWidth)<=1&&Math.abs(r.bottom-toolbar.top)<=1&&style.position==='fixed'&&style.pointerEvents==='none'&&style.backgroundColor==='rgb(227, 230, 232)'&&style.display!=='none'}),true,'opaque status edge stays above toolbar without intercepting input');
     await page.evaluate(cycle=>window.__skTrace('standalone:before-undo',{cycle}),cycle);
     await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
