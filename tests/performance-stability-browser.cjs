@@ -24,6 +24,8 @@ async function run(engine,name,url){
  const browser=await engine.launch({headless:true});const report=[];const ok=m=>{report.push(m)};
  try{
   const context=await browser.newContext({viewport:{width:430,height:932},hasTouch:true,deviceScaleFactor:3,acceptDownloads:true});
+  // Record how many screen updates happened with the full toolbar present before any alert appears.
+  await context.addInitScript(()=>{let frames=0;const tick=()=>{if(document.getElementById('sk-master-tools'))frames++;requestAnimationFrame(tick)};requestAnimationFrame(tick);const original=window.alert.bind(window);window.alert=m=>{window.__alertFrames=frames;return original(m)}});
   const page=await context.newPage();const errors=[],dialogs=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{dialogs.push(d.message());await d.accept(d.type()==='prompt'?'Stability check':undefined)});
   await page.goto(url);await page.locator('#sk-master-tools').waitFor();
@@ -83,7 +85,7 @@ async function run(engine,name,url){
   await Promise.all([page.waitForEvent('framenavigated',{predicate:f=>f===page.mainFrame()&&f.url().includes('sk-recover='),timeout:45000}).catch(e=>{throw Error('Refresh did not reload; dialogs: '+JSON.stringify(dialogs.slice(-3))+' errors: '+JSON.stringify(errors))}),page.evaluate(()=>document.getElementById('sk-refresh').click())]);
   await page.waitForFunction(()=>!new URL(location.href).searchParams.has('sk-recover'),null,{timeout:20000});
   await page.waitForFunction(n=>document.querySelectorAll('#objects image').length===n,photosBefore,{timeout:20000});
-  for(let i=0;i<100&&!dialogs.some(m=>/drawing was restored/.test(m));i++)await page.waitForTimeout(100);assert.ok(dialogs.some(m=>/drawing was restored/.test(m)),'refresh restore confirmed: '+JSON.stringify(dialogs.slice(-2)));
+  for(let i=0;i<100&&!dialogs.some(m=>/drawing was restored/.test(m));i++)await page.waitForTimeout(100);assert.ok(dialogs.some(m=>/drawing was restored/.test(m)),'refresh restore confirmed: '+JSON.stringify(dialogs.slice(-2)));assert.ok(await page.evaluate(()=>window.__alertFrames>=2),'the restore message waits until the full toolbar is on screen, frames='+await page.evaluate(()=>window.__alertFrames));
   let steps=0;while(await objectCount(page)>=photosBefore&&steps<20){await history(page,'undo');steps++}
   assert.ok(await objectCount(page)<photosBefore,'undo reaches a photo step after Refresh; '+steps+' steps, '+await page.evaluate(()=>document.querySelector('[data-history-command=undo]').title)+', strokes '+await page.evaluate(()=>strokes.length));
   for(let i=0;i<steps;i++)await history(page,'redo');assert.equal(await objectCount(page),photosBefore,'photo undo steps survive Refresh');ok('Refresh: '+photosBefore+' photos and their undo steps restored');
