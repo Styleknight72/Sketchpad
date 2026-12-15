@@ -134,7 +134,7 @@ async function run(engine,url){
   await page.waitForFunction(()=>!window.__skBeforeRefresh&&!new URL(location.href).searchParams.has('sk-recover')&&document.querySelector('#sk-refresh')&&!document.querySelector('#sk-refresh').disabled&&strokes.length===9,{},{timeout:45000});
   assert.equal(await page.evaluate(()=>JSON.stringify(strokes)),beforeRefresh);
   assert.equal(await objs.count(),0);assert.equal(await redo.getAttribute('data-available'),'true');
-  assert(dialogs.some(d=>d.includes('SketchPad refreshed')&&d.includes('Your drawing was restored')));
+  (await (async()=>{for(let i=0;i<50&&!dialogs.some(d=>d.includes('SketchPad refreshed')&&d.includes('Your drawing was restored'));i++)await new Promise(r=>setTimeout(r,100))})(),assert(dialogs.some(d=>d.includes('SketchPad refreshed')&&d.includes('Your drawing was restored'))));
   await tap(redo);await objs.first().waitFor();assert.equal(await page.evaluate(()=>JSON.stringify(strokes)),beforeRefresh);
   assert.deepEqual(await stored(),expected);assert.deepEqual(await highlight(),['Pencil']);
   await page.reload();await page.waitForFunction(n=>document.querySelector('#sk-master-tools')?.getAttribute('aria-label')==='Tools, build '+n,build);assert.deepEqual(await stored(),expected);assert.deepEqual(await highlight(),['Pencil']);
