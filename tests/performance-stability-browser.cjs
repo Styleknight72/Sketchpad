@@ -51,6 +51,14 @@ async function run(engine,name,url){
   await page.getByRole('button',{name:'Close Drawing'}).click({delay:0});assert.equal(await drawingOpen(),false,'a mouse click straight after a touch still closes');
   ok('tool window × and − work by touch (also when the click is lost) and by mouse');
 
+  // Edge to edge: drawing area reaches the bottom in portrait and sits 19 px from the sides and bottom on a landscape phone; toolbar buttons stay outside the safe-area insets.
+  const layout=()=>page.evaluate(()=>{const st=document.getElementById('stage').getBoundingClientRect(),btns=[...document.querySelectorAll('.sk-master-toolbar button, .sk-master-toolbar .sk-brand')].filter(x=>x.getBoundingClientRect().width>0).map(x=>x.getBoundingClientRect());return {st:[st.left,st.right,st.bottom].map(Math.round),vw:innerWidth,vh:innerHeight,minX:Math.min(...btns.map(x=>x.left)),maxX:Math.max(...btns.map(x=>x.right))}});
+  let L=await layout();assert.deepEqual(L.st,[0,L.vw,L.vh],'portrait drawing area reaches both sides and the bottom edge');
+  await page.setViewportSize({width:932,height:430});await page.evaluate(()=>{const r=document.documentElement.style;r.setProperty('--sk-sa-l','59px');r.setProperty('--sk-sa-r','59px')});await page.waitForTimeout(400);
+  L=await layout();assert.deepEqual(L.st,[19,L.vw-19,L.vh-19],'landscape drawing area 19 px from sides and bottom');assert.ok(L.minX>=59+7&&L.maxX<=L.vw-59-7,'toolbar buttons clear of the safe-area insets '+JSON.stringify(L));
+  await page.evaluate(()=>{const r=document.documentElement.style;r.removeProperty('--sk-sa-l');r.removeProperty('--sk-sa-r')});await page.setViewportSize({width:430,height:932});await page.waitForTimeout(400);
+  ok('edge to edge: portrait bottom edge, landscape 19 px gap, buttons clear of the camera');
+
   // 1. Three camera photos: the object layer stays small and dragging stays fast.
   for(let i=0;i<3;i++){await page.setInputFiles('input[type=file][accept="image/*"]',photo);await page.waitForFunction(n=>document.querySelectorAll('#objects image').length===n,i+1,{timeout:20000})}
   assert.ok(await svgSize(page)<20000,'object layer no longer carries the photo data');ok('3 camera photos: object layer '+await svgSize(page)+' characters');
