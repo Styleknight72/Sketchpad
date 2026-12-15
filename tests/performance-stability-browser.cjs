@@ -29,6 +29,23 @@ async function run(engine,name,url){
   await page.goto(url);await page.locator('#sk-master-tools').waitFor();
   const photo=await cameraPhoto(page);
 
+  // 0. Tool windows: × and − work from the touch itself, even when iPhone loses the click that should follow it.
+  const tapAt=async loc=>{const b=await loc.boundingBox();await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);await page.waitForTimeout(250)};
+  const openDrawing=async()=>{await tapAt(page.locator('#sk-master-tools'));await tapAt(page.locator('[aria-label="Open Drawing tool window"]'));assert.equal(await drawingOpen(),true,'Drawing window opened')};
+  const drawingOpen=()=>page.evaluate(()=>!document.querySelector('[aria-label="Close Drawing"]').closest('.skpanel').hidden);
+  const minimized=()=>page.evaluate(()=>document.querySelector('[aria-label="Close Drawing"]').closest('.skpanel').classList.contains('sk-minimized'));
+  await openDrawing();
+  assert.ok(await page.evaluate(()=>{const p=document.querySelector('[aria-label="Close Drawing"]').closest('.skpanel').getBoundingClientRect();return p.top>=document.getElementById('stage').getBoundingClientRect().top}),'window sits below the toolbar separator');
+  await page.evaluate(()=>{window.__dropTouchClicks=true;document.addEventListener('click',e=>{if(window.__dropTouchClicks&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation()}},true)});
+  await tapAt(page.getByRole('button',{name:'Minimize Drawing'}));assert.equal(await minimized(),true,'− minimizes with no click');
+  await tapAt(page.getByRole('button',{name:'Restore Drawing'}));assert.equal(await minimized(),false,'□ restores with no click');
+  await tapAt(page.getByRole('button',{name:'Close Drawing'}));assert.equal(await drawingOpen(),false,'× closes with no click');
+  await page.evaluate(()=>{window.__dropTouchClicks=false});
+  await openDrawing();await tapAt(page.getByRole('button',{name:'Minimize Drawing'}));assert.equal(await minimized(),true,'one tap minimizes once, not twice');
+  await tapAt(page.getByRole('button',{name:'Restore Drawing'}));await tapAt(page.getByRole('button',{name:'Close Drawing'}));assert.equal(await drawingOpen(),false,'× closes with a normal tap');
+  await openDrawing();await page.getByRole('button',{name:'Close Drawing'}).click();assert.equal(await drawingOpen(),false,'× closes with a mouse click');
+  ok('tool window × and − work by touch (also when the click is lost) and by mouse');
+
   // 1. Three camera photos: the object layer stays small and dragging stays fast.
   for(let i=0;i<3;i++){await page.setInputFiles('input[type=file][accept="image/*"]',photo);await page.waitForFunction(n=>document.querySelectorAll('#objects image').length===n,i+1,{timeout:20000})}
   assert.ok(await svgSize(page)<20000,'object layer no longer carries the photo data');ok('3 camera photos: object layer '+await svgSize(page)+' characters');
