@@ -59,6 +59,19 @@ async function run(engine,name,url){
   await page.evaluate(()=>{const r=document.documentElement.style;r.removeProperty('--sk-sa-l');r.removeProperty('--sk-sa-r')});await page.setViewportSize({width:430,height:932});await page.waitForTimeout(400);
   ok('edge to edge: portrait bottom edge, landscape 19 px gap, buttons clear of the camera');
 
+  // PVC reducer coupling: listed in Equipment, added upright (taller than wide), and a saved project containing it opens again.
+  assert.equal(await page.evaluate(()=>{const n=document.querySelectorAll('.sk-equipment-list button');return n[n.length-1].textContent.trim()}),'PVC reducer coupling');
+  await page.evaluate(()=>{const k=document.getElementById('kind');k.value='15';document.getElementById('add').click()});
+  const red=await page.locator('#objects g[data-o]').last().boundingBox();assert.ok(red&&red.height>red.width,'reducer stands upright '+JSON.stringify(red));
+  if(name==='chromium'){
+   const [dl]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Save Project').click())]);
+   const saved=fs.readFileSync(await dl.path(),'utf8');assert.ok(JSON.parse(saved).items.some(o=>o.kind===18),'reducer saved in the project');
+   await page.setInputFiles("input[accept='.sketchpad,.json,application/json']",{name:'reducer.sketchpad',mimeType:'application/json',buffer:Buffer.from(saved)});
+   await page.waitForTimeout(600);assert.ok(!dialogs.some(m=>/Unsupported|could not|failed/i.test(m)),'project with reducer opens: '+JSON.stringify(dialogs.slice(-2)));
+  }
+  await page.evaluate(()=>document.getElementById('clearobjects').click());await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
+  ok('PVC reducer coupling: in the Equipment list, added upright'+(name==='chromium'?', saved project with it reopens':''));
+
   // 1. Three camera photos: the object layer stays small and dragging stays fast.
   for(let i=0;i<3;i++){await page.setInputFiles('input[type=file][accept="image/*"]',photo);await page.waitForFunction(n=>document.querySelectorAll('#objects image').length===n,i+1,{timeout:20000})}
   assert.ok(await svgSize(page)<20000,'object layer no longer carries the photo data');ok('3 camera photos: object layer '+await svgSize(page)+' characters');
