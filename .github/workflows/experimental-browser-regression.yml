@@ -1,7 +1,7 @@
 name: Experimental browser regression
 on:
   push:
-    branches: [experiment/v64-rotation-layout, experiment/v65-stabilize-v63, experiment/v65-webkit-root-cause, experiment/v66-status-bar-stability, experiment/v67-startup-refresh, experiment/v68-performance-stability, experiment/v69-window-touch, experiment/v70-window-click, experiment/v71-window-trace, experiment/v72-flight-recorder, experiment/v73-rotation-shift, experiment/v74-top-clearance, experiment/v75-status-blend, experiment/v76-page-tint, experiment/v77-stable, experiment/v78-message-after-paint, experiment/v79-edge-to-edge, experiment/v80-pvc-reducer]
+    branches: [experiment/v64-rotation-layout, experiment/v65-stabilize-v63, experiment/v65-webkit-root-cause, experiment/v66-status-bar-stability, experiment/v67-startup-refresh, experiment/v68-performance-stability, experiment/v69-window-touch, experiment/v70-window-click, experiment/v71-window-trace, experiment/v72-flight-recorder, experiment/v73-rotation-shift, experiment/v74-top-clearance, experiment/v75-status-blend, experiment/v76-page-tint, experiment/v77-stable, experiment/v78-message-after-paint, experiment/v79-edge-to-edge, experiment/v80-pvc-reducer, experiment/v81-transform-select]
   workflow_dispatch:
 permissions:
   contents: read

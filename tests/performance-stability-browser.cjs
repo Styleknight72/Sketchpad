@@ -69,6 +69,15 @@ async function run(engine,name,url){
    await page.setInputFiles("input[accept='.sketchpad,.json,application/json']",{name:'reducer.sketchpad',mimeType:'application/json',buffer:Buffer.from(saved)});
    await page.waitForTimeout(600);assert.ok(!dialogs.some(m=>/Unsupported|could not|failed/i.test(m)),'project with reducer opens: '+JSON.stringify(dialogs.slice(-2)));
   }
+  // Opening Transform with a pen active switches to Select / Move: a tap on the reducer selects it and draws nothing.
+  {const g=page.locator('#objects g[data-o]').last(),r0=await g.boundingBox();await page.mouse.move(r0.x+r0.width/2,r0.y+r0.height*.3);await page.mouse.down();await page.mouse.move(r0.x+r0.width/2-80,r0.y+r0.height*.3+300,{steps:6});await page.mouse.up();
+   await tapAt(page.locator('#sk-current-tools [data-tool-name="Pencil"]'));
+   await tapAt(page.locator('#sk-master-tools'));await tapAt(page.locator('[aria-label="Open Transform tool window"]'));
+   const n0=await page.evaluate(()=>strokes.length),r=await g.boundingBox();await page.touchscreen.tap(r.x+r.width/2,r.y+r.height*.3);await page.waitForTimeout(300);
+   assert.equal(await page.evaluate(()=>strokes.length),n0,'tap on the reducer with Transform open draws nothing');
+   assert.equal(await page.evaluate(()=>document.getElementById('ow').value+'x'+document.getElementById('oh').value),'70x100','tap selects the reducer');
+   await page.evaluate(()=>{const e=document.getElementById('oa');e.value='30';e.dispatchEvent(new Event('input',{bubbles:true}))});const r2=await g.boundingBox();assert.ok(r2.width>r.width+10,'Rotate turns the reducer');
+   await page.evaluate(()=>document.querySelector('[aria-label="Close Transform"]').click());}
   await page.evaluate(()=>document.getElementById('clearobjects').click());await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
   ok('PVC reducer coupling: in the Equipment list, added upright'+(name==='chromium'?', saved project with it reopens':''));
 
