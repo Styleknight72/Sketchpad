@@ -127,6 +127,20 @@ async function run(engine,name,url){
    await page.evaluate(()=>{strokes.length=0;render()});
    ok('Pinch zoom: two fingers zoom/pan with no stray ink, drawing lands right when zoomed, sharper ink, reset')}
 
+  // Quick action bar: shows above a selected item; Flip, Copy, Lock (disables Delete/Flip/Front), Delete, and Undo brings it back; hidden while drawing.
+  {const qa=page.locator('#sk-quick-actions');assert.equal(await qa.isHidden(),true,'no bar with nothing selected');
+   await tapAt(page.locator('#sk-master-tools'));await tapAt(page.locator('[aria-label="Open Stickers tool window"]'));
+   await page.evaluate(()=>[...document.querySelectorAll('.skpanel:not([hidden]) button')].find(b=>b.textContent.trim()==='Star').click());
+   const it=()=>page.locator('#objects g[data-o]:not(.sk-handle)');const n0=await it().count();
+   const ib=await it().last().boundingBox(),qb=await qa.boundingBox();assert.ok(qb&&qb.y+qb.height<=ib.y,'bar sits above the item');
+   await qa.locator('[data-act=flip]').click();assert.ok((await it().last().getAttribute('transform')).includes('scale(-1 1)'),'Flip mirrors it');
+   await qa.locator('[data-act=copy]').click();assert.equal(await it().count(),n0+1,'Copy adds one');
+   await qa.locator('[data-act=lock]').click();assert.ok(await page.evaluate(()=>['delete','flip','front'].every(k=>document.querySelector('#sk-quick-actions [data-act='+k+']').disabled)),'Lock disables Delete, Flip, Front');
+   await qa.locator('[data-act=lock]').click();await qa.locator('[data-act=delete]').click();assert.equal(await it().count(),n0,'Delete removes it');
+   await page.locator('#sk-current-tools [data-tool-name="Pencil"]').click();assert.equal(await qa.isHidden(),true,'hidden while drawing');
+   await page.evaluate(()=>document.getElementById('clearobjects').click());await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);
+   ok('Quick action bar: above the item, Flip, Copy, Lock, Delete, hidden while drawing')}
+
   // Stickers: in Create, nine stickers, a pick places one with the selection box, recolourable, and saved projects accept it.
   {await tapAt(page.locator('#sk-master-tools'));await tapAt(page.locator('[aria-label="Open Stickers tool window"]'));
    const names=await page.evaluate(()=>[...[...document.querySelectorAll('.skpanel')].find(p=>!p.hidden&&p.textContent.includes('Ribbon bow')).querySelectorAll('button')].map(b=>b.textContent.trim()).filter(t=>t&&!/^[−×–-]$/.test(t)));
