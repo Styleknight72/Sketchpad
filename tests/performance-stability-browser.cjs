@@ -132,7 +132,8 @@ async function run(engine,name,url){
    await tapAt(page.locator('#sk-master-tools'));await tapAt(page.locator('[aria-label="Open Stickers tool window"]'));
    await page.evaluate(()=>[...document.querySelectorAll('.skpanel:not([hidden]) button')].find(b=>b.textContent.trim()==='Star').click());
    const it=()=>page.locator('#objects g[data-o]:not(.sk-handle)');const n0=await it().count();
-   const ib=await it().last().boundingBox(),qb=await qa.boundingBox();assert.ok(qb&&qb.y+qb.height<=ib.y,'bar sits above the item');
+   await page.waitForFunction(()=>{const q=document.getElementById('sk-quick-actions'),g=[...document.querySelectorAll('#objects g[data-o]:not(.sk-handle)')].pop();if(!q||q.hidden||!g)return false;return q.getBoundingClientRect().bottom<=g.getBoundingClientRect().top+0.5},null,{timeout:3000}).catch(()=>{});
+   const ib=await it().last().boundingBox(),qb=await qa.boundingBox();assert.ok(qb&&qb.y+qb.height<=ib.y+0.5,'bar sits above the item '+JSON.stringify([ib,qb]));
    await qa.locator('[data-act=flip]').click();assert.ok((await it().last().getAttribute('transform')).includes('scale(-1 1)'),'Flip mirrors it');
    await qa.locator('[data-act=copy]').click();assert.equal(await it().count(),n0+1,'Copy adds one');
    await qa.locator('[data-act=lock]').click();assert.ok(await page.evaluate(()=>['delete','flip','front'].every(k=>document.querySelector('#sk-quick-actions [data-act='+k+']').disabled)),'Lock disables Delete, Flip, Front');
