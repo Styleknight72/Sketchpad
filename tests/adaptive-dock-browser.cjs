@@ -74,21 +74,21 @@ async function run(engine,url){
   for(let i=9;i>0;i--){await tap(undo);await page.waitForFunction(n=>strokes.length===n,i-1)}
   for(let i=1;i<=9;i++){await tap(redo);await page.waitForFunction(n=>strokes.length===n,i)}
   await tap(menu);await tap(page.getByRole('button',{name:'Open Primitives tool window',exact:true}));await tap(page.getByRole('button',{name:'Rectangle',exact:true}));
-  const objs=page.locator('#objects g[data-o]');await objs.first().waitFor();
-  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
+  const objs=page.locator('#objects g[data-o]:not(.sk-handle)');await objs.first().waitFor();
+  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);
   await tap(redo);await objs.first().waitFor();
   await tap(menu);await tap(page.getByRole('button',{name:'Open Equipment tool window',exact:true}));await tap(page.getByRole('button',{name:'Close Equipment',exact:true}));
-  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
+  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);
   await tap(redo);await objs.first().waitFor();
   assert.equal(await page.evaluate(()=>strokes.length),9);
   await page.setViewportSize({width:430,height:932});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===5);
-  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);await tap(redo);await objs.first().waitFor();
+  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);await tap(redo);await objs.first().waitFor();
   await page.setViewportSize({width:1366,height:1024});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
   // A Pencil tap must switch tools immediately, even when followed by a history command.
   await tap(dock.locator('[data-tool-name="Pencil"]'));
   assert.equal(await page.evaluate(()=>drawTool),'pencil');
   assert.deepEqual(await highlight(),['Pencil']);
-  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
+  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);
   assert.equal(await redo.getAttribute('data-available'),'true');
   await tap(redo);await objs.first().waitFor();
   assert.equal(await redo.getAttribute('data-available'),'false');
@@ -96,13 +96,13 @@ async function run(engine,url){
   // Reproduce the reported symptom by deliberately dispatching a canvas-targeted
   // pointer at toolbar coordinates. It must execute history without adding ink.
   const wrongTargetTap=async locator=>{const r=await locator.boundingBox();await page.evaluate(({x,y})=>{const pad=document.querySelector('#pad');for(const type of ['pointerdown','pointerup'])pad.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:81,pointerType:'touch',button:0,clientX:x,clientY:y}))},{x:r.x+r.width/2,y:r.y+r.height/2})};
-  await wrongTargetTap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);assert.equal(await page.evaluate(()=>strokes.length),9);
+  await wrongTargetTap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);assert.equal(await page.evaluate(()=>strokes.length),9);
   await wrongTargetTap(redo);await objs.first().waitFor();assert.equal(await page.evaluate(()=>strokes.length),9);
   const hit=await undo.boundingBox();assert.equal(await page.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('[data-history-command="undo"]'),{x:hit.x+hit.width/2,y:hit.y+hit.height/2}),true);
   // Test toolbar and drawing region separation in phone portrait, including a lower-half tap.
   await page.setViewportSize({width:430,height:932});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===5);
   const bounds=await undo.boundingBox();const boundary=await page.locator('#sk-input-boundary').boundingBox(),canvas=await page.locator('#pad').boundingBox();assert(boundary.y>=bounds.y+bounds.height-1);assert(canvas.y>=boundary.y+boundary.height-1);
-  await page.touchscreen.tap(bounds.x+bounds.width/2,bounds.y+bounds.height-5);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);assert.equal(await page.evaluate(()=>strokes.length),9);
+  await page.touchscreen.tap(bounds.x+bounds.width/2,bounds.y+bounds.height-5);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);assert.equal(await page.evaluate(()=>strokes.length),9);
   await tap(redo);await objs.first().waitFor();assert.equal(await page.evaluate(()=>strokes.length),9);
   await page.touchscreen.tap(bounds.x+bounds.width/2,boundary.y+boundary.height/2);assert.equal(await page.evaluate(()=>strokes.length),9);assert.equal(await objs.count(),1,'separator must not trigger Undo');
   await page.setViewportSize({width:1366,height:1024});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
@@ -114,10 +114,10 @@ async function run(engine,url){
     const r=await undo.boundingBox();assert(r.y>=59&&r.y<64+10,'toolbar sits under the real status-bar inset, without a second band');assert.equal(await page.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('[data-history-command="undo"]'),{x:r.x+r.width/2,y:r.y+r.height/2}),true);
     assert.equal(await page.evaluate(()=>{const edge=document.querySelector('#sk-status-edge'),r=edge.getBoundingClientRect(),toolbar=document.querySelector('.sk-master-toolbar').getBoundingClientRect(),style=getComputedStyle(edge);return r.top===0&&r.left===0&&Math.abs(r.width-innerWidth)<=1&&Math.abs(r.bottom-toolbar.top)<=1&&style.position==='fixed'&&style.pointerEvents==='none'&&style.backgroundColor==='rgb(52, 61, 69)'&&style.display!=='none'}),true,'opaque status edge stays above toolbar without intercepting input');
     await page.evaluate(cycle=>window.__skTrace('standalone:before-undo',{cycle}),cycle);
-    await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
+    await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);
     await page.evaluate(()=>window.__skTrace('standalone:before-redo'));
     await tap(redo);
-    try{await objs.first().waitFor({timeout:5000})}catch(e){console.error('INPUT TRACE '+JSON.stringify(await page.evaluate(()=>window.__skTraceBuffer)));console.error('rotation redo failure',engine.name(),cycle,await page.evaluate(()=>({touches:document.querySelector('.sk-master-toolbar').getBoundingClientRect().toJSON(),undo:document.querySelector('[data-history-command="undo"]').title,redo:document.querySelector('[data-history-command="redo"]').title,strokes:strokes.length,objects:document.querySelectorAll('#objects g[data-o]').length})));throw e}
+    try{await objs.first().waitFor({timeout:5000})}catch(e){console.error('INPUT TRACE '+JSON.stringify(await page.evaluate(()=>window.__skTraceBuffer)));console.error('rotation redo failure',engine.name(),cycle,await page.evaluate(()=>({touches:document.querySelector('.sk-master-toolbar').getBoundingClientRect().toJSON(),undo:document.querySelector('[data-history-command="undo"]').title,redo:document.querySelector('[data-history-command="redo"]').title,strokes:strokes.length,objects:document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length})));throw e}
     console.log('ROTATION TRACE '+engine.name()+' '+cycle+' '+JSON.stringify(await page.evaluate(()=>window.__skTraceBuffer.slice(-35))));
     await page.setViewportSize({width:932,height:430});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
     assert.equal(await page.evaluate(()=>parseFloat(getComputedStyle(document.body).paddingTop)),0);
@@ -126,7 +126,7 @@ async function run(engine,url){
   }
   await page.setViewportSize({width:1366,height:1024});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);
   // Refresh the current build for real, retaining drawing, object Redo, dock and preferences.
-  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
+  await tap(undo);await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);
   assert.equal(await redo.getAttribute('data-available'),'true');
   const beforeRefresh=await page.evaluate(()=>{window.__skBeforeRefresh=true;return JSON.stringify(strokes)});
   await menu.click();

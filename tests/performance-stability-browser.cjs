@@ -62,7 +62,7 @@ async function run(engine,name,url){
   // PVC reducer coupling: listed in Equipment, added upright (taller than wide), and a saved project containing it opens again.
   assert.equal(await page.evaluate(()=>{const n=document.querySelectorAll('.sk-equipment-list button');return n[n.length-1].textContent.trim()}),'PVC reducer coupling');
   await page.evaluate(()=>{const k=document.getElementById('kind');k.value='15';document.getElementById('add').click()});
-  const red=await page.locator('#objects g[data-o]').last().boundingBox();assert.ok(red&&red.height>red.width,'reducer stands upright '+JSON.stringify(red));
+  const red=await page.locator('#objects g[data-o]:not(.sk-handle)').last().boundingBox();assert.ok(red&&red.height>red.width,'reducer stands upright '+JSON.stringify(red));
   if(name==='chromium'){
    const [dl]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Save Project').click())]);
    const saved=fs.readFileSync(await dl.path(),'utf8');assert.ok(JSON.parse(saved).items.some(o=>o.kind===18),'reducer saved in the project');
@@ -70,7 +70,7 @@ async function run(engine,name,url){
    await page.waitForTimeout(600);assert.ok(!dialogs.some(m=>/Unsupported|could not|failed/i.test(m)),'project with reducer opens: '+JSON.stringify(dialogs.slice(-2)));
   }
   // Opening Transform with a pen active switches to Select / Move: a tap on the reducer selects it and draws nothing.
-  {const g=page.locator('#objects g[data-o]').last(),r0=await g.boundingBox();await page.mouse.move(r0.x+r0.width/2,r0.y+r0.height*.3);await page.mouse.down();await page.mouse.move(r0.x+r0.width/2-80,r0.y+r0.height*.3+300,{steps:6});await page.mouse.up();
+  {const g=page.locator('#objects g[data-o]:not(.sk-handle)').last(),r0=await g.boundingBox();await page.mouse.move(r0.x+r0.width/2,r0.y+r0.height*.3);await page.mouse.down();await page.mouse.move(r0.x+r0.width/2-80,r0.y+r0.height*.3+300,{steps:6});await page.mouse.up();
    await tapAt(page.locator('#sk-current-tools [data-tool-name="Pencil"]'));
    await tapAt(page.locator('#sk-master-tools'));await tapAt(page.locator('[aria-label="Open Transform tool window"]'));
    const n0=await page.evaluate(()=>strokes.length),r=await g.boundingBox();await page.touchscreen.tap(r.x+r.width/2,r.y+r.height*.3);await page.waitForTimeout(300);
@@ -85,7 +85,16 @@ async function run(engine,name,url){
   await page.evaluate(()=>{const rows=document.querySelectorAll('.sk-layer-entry');rows[rows.length-1].click()});
   assert.equal(await page.evaluate(()=>document.getElementById('ow').value+'x'+document.getElementById('oh').value),'70x100','bottom row selects the reducer under the pipe');
   await page.evaluate(()=>document.querySelector('[aria-label="Close Layers"]').click());
-  await page.evaluate(()=>document.getElementById('clearobjects').click());await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
+  // Windows-style selection box: eight squares; a corner keeps the shape and the opposite corner fixed, an edge stretches one side.
+  {await page.evaluate(()=>{const k=document.getElementById('kind');k.value='15';document.getElementById('add').click()});
+   assert.equal(await page.locator('.sk-handle').count(),8,'eight selection squares');
+   const c=async s=>{const r=await page.locator('.sk-handle[data-handle="'+s+'"] rect').boundingBox();return [r.x+r.width/2,r.y+r.height/2]};
+   const drag=async(p,dx,dy)=>{await page.mouse.move(p[0],p[1]);await page.mouse.down();await page.mouse.move(p[0]+dx,p[1]+dy,{steps:8});await page.mouse.up();await page.waitForTimeout(150)};
+   const sz=()=>page.evaluate(()=>[+document.getElementById('ow').value,+document.getElementById('oh').value]);
+   const tl=await c('-1,-1');await drag(await c('1,1'),35,50);const tl2=await c('-1,-1');
+   assert.deepEqual(await sz(),[105,150],'corner scales keeping the shape');assert.ok(Math.hypot(tl2[0]-tl[0],tl2[1]-tl[1])<0.6,'opposite corner stays put');
+   await drag(await c('1,0'),40,0);assert.deepEqual(await sz(),[145,150],'edge stretches width only');}
+  await page.evaluate(()=>document.getElementById('clearobjects').click());await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);
   ok('PVC reducer coupling: in the Equipment list, added upright'+(name==='chromium'?', saved project with it reopens':''));
 
   // 1. Three camera photos: the object layer stays small and dragging stays fast.
