@@ -97,6 +97,20 @@ async function run(engine,name,url){
   await page.evaluate(()=>document.getElementById('clearobjects').click());await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);
   ok('PVC reducer coupling: in the Equipment list, added upright'+(name==='chromium'?', saved project with it reopens':''));
 
+  // Tools menu moves: drag its title bar, it follows, stays on screen, and reopens where it was left.
+  {await tapAt(page.locator('#sk-master-tools'));const h=page.locator('.sk-master-heading');const pop=page.locator('.sk-master-menu');
+   const r0=await pop.boundingBox(),hb=await h.boundingBox();const x=hb.x+40,y=hb.y+hb.height/2;
+   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-120,y+90,{steps:6});await page.mouse.up();
+   const r1=await pop.boundingBox();assert.ok(Math.abs((r1.x-r0.x)-(-Math.min(120,r0.x-8)))<3&&Math.abs((r1.y-r0.y)-90)<3,'Tools menu follows the drag '+JSON.stringify([r0,r1]));
+   assert.equal(await pop.isVisible(),true,'menu still open after drag');
+   await page.locator('.sk-master-close').click();await tapAt(page.locator('#sk-master-tools'));const r2=await pop.boundingBox();
+   assert.ok(Math.abs(r2.x-r1.x)<2&&Math.abs(r2.y-r1.y)<2,'reopens where it was left');
+   await page.mouse.move(r2.x+40,r2.y+15);await page.mouse.down();await page.mouse.move(5000,5000,{steps:4});await page.mouse.up();
+   const vp=page.viewportSize(),r3=await pop.boundingBox();assert.ok(r3.x>=7&&r3.x+r3.width<=vp.width-7&&r3.y+120<=vp.height,'kept on screen');
+   await page.locator('.sk-master-heading span').dblclick();const r4=await pop.boundingBox();assert.ok(Math.abs(r4.x-r0.x)<2&&Math.abs(r4.y-r0.y)<2,'double-tap title puts it back');assert.equal(await page.evaluate(()=>localStorage.getItem('sk-tools-menu-pos-v1')),null);
+   await page.locator('.sk-master-close').click();
+   ok('Tools menu: drag title bar to move it, stays on screen, reopens in place');}
+
   // Stickers: in Create, nine stickers, a pick places one with the selection box, recolourable, and saved projects accept it.
   {await tapAt(page.locator('#sk-master-tools'));await tapAt(page.locator('[aria-label="Open Stickers tool window"]'));
    const names=await page.evaluate(()=>[...[...document.querySelectorAll('.skpanel')].find(p=>!p.hidden&&p.textContent.includes('Ribbon bow')).querySelectorAll('button')].map(b=>b.textContent.trim()).filter(t=>t&&!/^[−×–-]$/.test(t)));
