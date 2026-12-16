@@ -78,6 +78,13 @@ async function run(engine,name,url){
    assert.equal(await page.evaluate(()=>document.getElementById('ow').value+'x'+document.getElementById('oh').value),'70x100','tap selects the reducer');
    await page.evaluate(()=>{const e=document.getElementById('oa');e.value='30';e.dispatchEvent(new Event('input',{bubbles:true}))});const r2=await g.boundingBox();assert.ok(r2.width>r.width+10,'Rotate turns the reducer');
    await page.evaluate(()=>document.querySelector('[aria-label="Close Transform"]').click());}
+  // Layers list shows a picture of every object; tapping the bottom row selects that object even when it is covered.
+  await page.evaluate(()=>{const k=document.getElementById('kind');k.value='4';document.getElementById('add').click()});
+  await tapAt(page.locator('#sk-master-tools'));await tapAt(page.locator('[aria-label="Open Layers tool window"]'));
+  assert.ok(await page.evaluate(()=>{const rows=[...document.querySelectorAll('.sk-layer-entry')];return rows.length>=2&&rows.every(r=>r.querySelector('.sk-layer-thumb svg'))}),'every layer row has a picture');
+  await page.evaluate(()=>{const rows=document.querySelectorAll('.sk-layer-entry');rows[rows.length-1].click()});
+  assert.equal(await page.evaluate(()=>document.getElementById('ow').value+'x'+document.getElementById('oh').value),'70x100','bottom row selects the reducer under the pipe');
+  await page.evaluate(()=>document.querySelector('[aria-label="Close Layers"]').click());
   await page.evaluate(()=>document.getElementById('clearobjects').click());await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]').length===0);
   ok('PVC reducer coupling: in the Equipment list, added upright'+(name==='chromium'?', saved project with it reopens':''));
 
