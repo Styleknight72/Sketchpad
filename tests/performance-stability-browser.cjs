@@ -111,6 +111,22 @@ async function run(engine,name,url){
    await page.locator('.sk-master-close').click();
    ok('Tools menu: drag title bar to move it, stays on screen, reopens in place');}
 
+  // Pinch zoom (real touch input in Chromium): two fingers zoom and pan without drawing; one finger draws at the right spot; reset badge.
+  if(name==='chromium'){const cdp=await context.newCDPSession(page);const pause=ms=>new Promise(r=>setTimeout(r,ms));
+   const T=async(type,pts)=>{await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map((p,i)=>({x:p[0],y:p[1],id:p[2]??i}))});await pause(16)};
+   const st=await page.locator('#stage').boundingBox(),cx=st.x+st.width/2,cy=st.y+st.height/2,n0=await page.evaluate(()=>strokes.length);
+   await T('touchStart',[[cx-30,cy,0]]);await T('touchStart',[[cx-30,cy,0],[cx+30,cy,1]]);for(let i=1;i<=10;i++)await T('touchMove',[[cx-30-6*i,cy,0],[cx+30+6*i,cy,1]]);await T('touchEnd',[[cx+90,cy,1]]);await T('touchEnd',[]);await pause(350);
+   const v=await page.evaluate(()=>({...skView}));assert.ok(Math.abs(v.z-3)<.05,'pinch zooms to 300% '+JSON.stringify(v));
+   assert.equal(await page.evaluate(()=>strokes.length),n0,'pinching leaves no ink behind');
+   assert.equal(await page.locator('#sk-zoom-reset').isVisible(),true,'zoom badge shows');
+   await page.locator('#sk-current-tools [data-tool-name="Pencil"]').tap();await pause(150);const n1=await page.evaluate(()=>strokes.length);
+   await T('touchStart',[[cx,cy]]);await T('touchMove',[[cx+3,cy]]);await T('touchEnd',[]);
+   assert.equal(await page.evaluate(()=>strokes.length),n1+1,'one finger draws while zoomed');const p=await page.evaluate(()=>strokes.at(-1).points[0]);assert.ok(Math.abs(p[0]-.5)<.01&&Math.abs(p[1]-.5)<.01,'drawing lands where the finger is while zoomed '+p);
+   assert.ok(await page.evaluate(()=>pad.width>pad.clientWidth*3),'ink is sharper while zoomed');
+   await page.locator('#sk-zoom-reset').tap();await pause(300);assert.deepEqual(await page.evaluate(()=>({...skView})),{z:1,x:0,y:0},'reset to 100%');
+   await page.evaluate(()=>{strokes.length=0;render()});
+   ok('Pinch zoom: two fingers zoom/pan with no stray ink, drawing lands right when zoomed, sharper ink, reset')}
+
   // Stickers: in Create, nine stickers, a pick places one with the selection box, recolourable, and saved projects accept it.
   {await tapAt(page.locator('#sk-master-tools'));await tapAt(page.locator('[aria-label="Open Stickers tool window"]'));
    const names=await page.evaluate(()=>[...[...document.querySelectorAll('.skpanel')].find(p=>!p.hidden&&p.textContent.includes('Ribbon bow')).querySelectorAll('button')].map(b=>b.textContent.trim()).filter(t=>t&&!/^[−×–-]$/.test(t)));
