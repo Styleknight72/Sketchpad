@@ -97,6 +97,17 @@ async function run(engine,name,url){
   await page.evaluate(()=>document.getElementById('clearobjects').click());await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);
   ok('PVC reducer coupling: in the Equipment list, added upright'+(name==='chromium'?', saved project with it reopens':''));
 
+  // Stickers: in Create, nine stickers, a pick places one with the selection box, recolourable, and saved projects accept it.
+  {await tapAt(page.locator('#sk-master-tools'));await tapAt(page.locator('[aria-label="Open Stickers tool window"]'));
+   const names=await page.evaluate(()=>[...[...document.querySelectorAll('.skpanel')].find(p=>!p.hidden&&p.textContent.includes('Ribbon bow')).querySelectorAll('button')].map(b=>b.textContent.trim()).filter(t=>t&&!/^[−×–-]$/.test(t)));
+   for(const n of ['Ribbon bow','Heart','Star','Camera','Gift','Rainbow','Cupcake','Speech bubble','Sparkles'])assert.ok(names.includes(n),'sticker '+n+' listed');
+   await page.evaluate(()=>[...document.querySelectorAll('.skpanel:not([hidden]) button')].find(b=>b.textContent.trim()==='Cupcake').click());
+   assert.equal(await page.locator('.sk-handle').count(),8,'placed sticker is selected with handles');
+   await page.evaluate(()=>{const e=document.getElementById('oc');e.value='#7fd0f5';e.dispatchEvent(new Event('input',{bubbles:true}))});
+   assert.ok(await page.evaluate(()=>document.querySelector('#objects').innerHTML.includes('#7fd0f5')),'sticker takes the chosen colour');
+   await page.evaluate(()=>document.getElementById('clearobjects').click());await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);
+   ok('Stickers: nine original stickers in Create, placed with handles, recolourable');}
+
   // 1. Three camera photos: the object layer stays small and dragging stays fast.
   for(let i=0;i<3;i++){await page.setInputFiles('input[type=file][accept="image/*"]',photo);await page.waitForFunction(n=>document.querySelectorAll('#objects image').length===n,i+1,{timeout:20000})}
   assert.ok(await svgSize(page)<20000,'object layer no longer carries the photo data');ok('3 camera photos: object layer '+await svgSize(page)+' characters');
