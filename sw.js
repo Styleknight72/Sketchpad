@@ -1,11 +1,11 @@
 // Keep BUILD synchronized with the sketchpad-build meta tag in index.html.
-const BUILD=89,CACHE='sketchpad-v2-refresh'+BUILD;
+const BUILD=90,CACHE='sketchpad-v2-refresh'+BUILD;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  const index=await fetch(new Request('./index.html',{cache:'reload'}));
  if(!index.ok||!(await index.clone().text()).includes('<meta name="sketchpad-build" content="'+BUILD+'">'))throw Error('Release HTML and service worker do not match');
  await cache.put('./index.html',index.clone());await cache.put('./',index);
- await cache.addAll([new Request('./manifest.webmanifest',{cache:'reload'}),new Request('./icon.svg',{cache:'reload'})]);
+ await cache.addAll([new Request('./manifest.webmanifest',{cache:'reload'}),new Request('./icon.svg',{cache:'reload'}),new Request('./icon-192.png',{cache:'reload'}),new Request('./apple-touch-icon.png',{cache:'reload'})]);
  await self.skipWaiting();
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
