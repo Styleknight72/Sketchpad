@@ -1,5 +1,5 @@
 // Keep BUILD synchronized with the sketchpad-build meta tag in index.html.
-const BUILD=92,CACHE='sketchpad-v2-refresh'+BUILD;
+const BUILD=93,CACHE='sketchpad-v2-refresh'+BUILD;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  const index=await fetch(new Request('./index.html',{cache:'reload'}));
