@@ -284,13 +284,14 @@ async function run(engine,name,url){
   {const pick=async n=>{await tapAt(page.locator('#sk-master-tools'));await page.locator('.sk-master-menu button').filter({hasText:new RegExp('^\\s*'+n+'\\s*$')}).first().click()};
    const st=await page.locator('#stage').boundingBox(),line=async y=>{await page.mouse.move(st.x+60,st.y+y);await page.mouse.down();await page.mouse.move(st.x+300,st.y+y+10,{steps:6});await page.mouse.up()};
    assert.equal(await page.locator('#sk-color-chip').isVisible(),true,'colour button on the toolbar');const n0=await page.evaluate(()=>strokes.length);
+   assert.equal(await page.evaluate(()=>window.skSharedColor()),false,'Build 100: each tool keeps its own colour by default');await page.evaluate(()=>window.skSharedColor(true));
    await page.locator('#sk-color-chip').click();await page.locator('#sk-pop-box button').nth(27).click();assert.equal(await page.locator('#sk-color-pop').isHidden(),true,'one tap sets the colour and closes');
    await pick('Colored pencil');await line(150);await pick('Crayon');await line(250);
    assert.deepEqual(await page.evaluate(n=>strokes.slice(n).map(s=>s.tool+':'+s.color),n0),['cpencil:#3bb04e','crayon:#3bb04e'],'colour chosen first stays when switching tools');
    await page.evaluate(()=>window.skSharedColor(false));await page.locator('#sk-color-chip').click();await page.locator('#sk-pop-box button').nth(3).click();await pick('Colored pencil');
    assert.equal(await page.evaluate(()=>document.getElementById('color').value),'#3bb04e','own-colour mode: Colored pencil keeps its colour');await pick('Crayon');assert.equal(await page.evaluate(()=>document.getElementById('color').value),'#e0402e','own-colour mode: Crayon keeps its colour');
-   await page.evaluate(()=>{window.skSharedColor(true);localStorage.removeItem('sk-recent-colors-v1');strokes.length=0;render()});await pick('Pencil');
-   ok('Colour button: shared colour stays across tools, one-tap popup, own-colour mode')}
+   await page.evaluate(()=>{window.skSharedColor(false);localStorage.removeItem('sk-recent-colors-v1');strokes.length=0;render()});await pick('Pencil');
+   ok('Colour button: own colour per tool by default, shared colour option, one-tap popup')}
 
   // Stickers: in Create, nine stickers, a pick places one with the selection box, recolourable, and saved projects accept it.
   {await tapAt(page.locator('#sk-master-tools'));await tapAt(page.locator('[aria-label="Open Stickers tool window"]'));
