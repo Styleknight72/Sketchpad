@@ -131,7 +131,7 @@ async function run(engine,name,url){const browser=await engine.launch();try{
    out[tool+'@'+alpha]={early:early/ne,late:late/nl,worst,soft,hard,moved,full,settled:st.settled,count:st.count}}
   return out});
  let liveNote='';for(const [k,v] of Object.entries(liveRun)){
-  assert(v.late<12,k+': a frame late in a 2,000-point stroke took '+v.late.toFixed(2)+' ms');assert(v.late<v.early*2.5+2,k+': frames must not get slower as the stroke grows: '+v.early.toFixed(2)+' ms early, '+v.late.toFixed(2)+' ms late');
+  assert(v.late<20,k+': a frame late in a 2,000-point stroke took '+v.late.toFixed(2)+' ms (measured: about 1.5 ms in Chromium, 4 ms in WebKit here, 11 ms in WebKit on the slower online runner)');assert(v.late<v.early*2.5+2,k+': frames must not get slower as the stroke grows: '+v.early.toFixed(2)+' ms early, '+v.late.toFixed(2)+' ms late');
   assert.equal(v.hard,0,k+': while drawing, the stroke on screen has the same shape as the finished stroke');assert(v.soft<1200,k+': only scattered single edge pixels differ while drawing: '+v.soft+' pixels over 4 checks');
   assert.equal(v.moved,0,k+': paint already laid down never shifts while the stroke continues');assert(v.settled>v.count*.9,k+': almost all of a long stroke is settled: '+v.settled+' of '+v.count);
   assert(v.full<250,k+': repainting the whole 2,000-point stroke took '+v.full.toFixed(0)+' ms');liveNote+=' '+k+' '+v.late.toFixed(1)+'ms/frame';}
