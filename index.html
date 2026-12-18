@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="sketchpad-build" content="100"><!-- Release: increment sketchpad-build and SW cache name together. --><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><title>StyleKnight SketchPad</title><style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:auto;background:white;color:#222;font:16px system-ui;user-select:none;-webkit-user-select:none}body{position:relative;display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}/* Portrait top clearance is the phone's real status-bar inset. After a rotation iOS can report it as 0, so the inset measured at startup (or the last one saved) is the floor. */html{--sk-top-clearance:env(safe-area-inset-top,0px)}@media(orientation:portrait){html.sk-ios-standalone.sk-rotated{--sk-top-clearance:max(var(--sk-portrait-inset,0px),env(safe-area-inset-top,0px))}html.sk-ios-standalone body{padding-top:var(--sk-top-clearance)}}header{display:flex;flex-wrap:wrap;gap:5px;padding:6px;background:#eee;border-bottom:1px solid #aaa;align-items:center}button{font:inherit;background:white;border:1px solid #aaa;border-radius:5px;padding:8px;color:#222}button[aria-pressed=true]{background:#222;color:white}canvas{flex:1;min-height:0;width:100%;display:block;touch-action:none}input[type=range]{width:80px;touch-action:pan-x}/* Opaque full-width fixed top edge in the toolbar's own top colour, so the iOS status-bar blur blends dark into dark instead of hazing the toolbar. */#sk-status-edge{display:none;pointer-events:none}@media(orientation:portrait){html.sk-ios-standalone #sk-status-edge{display:block;position:fixed;top:0;left:0;right:0;height:max(1px,var(--sk-top-clearance));background-color:#343d45;z-index:39998}}</style><script>
+<!doctype html><html><head><meta charset="utf-8"><meta name="sketchpad-build" content="101"><!-- Release: increment sketchpad-build and SW cache name together. --><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><title>StyleKnight SketchPad</title><style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:auto;background:white;color:#222;font:16px system-ui;user-select:none;-webkit-user-select:none}body{position:relative;display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}/* Portrait top clearance is the phone's real status-bar inset. After a rotation iOS can report it as 0, so the inset measured at startup (or the last one saved) is the floor. */html{--sk-top-clearance:env(safe-area-inset-top,0px)}@media(orientation:portrait){html.sk-ios-standalone.sk-rotated{--sk-top-clearance:max(var(--sk-portrait-inset,0px),env(safe-area-inset-top,0px))}html.sk-ios-standalone body{padding-top:var(--sk-top-clearance)}}header{display:flex;flex-wrap:wrap;gap:5px;padding:6px;background:#eee;border-bottom:1px solid #aaa;align-items:center}button{font:inherit;background:white;border:1px solid #aaa;border-radius:5px;padding:8px;color:#222}button[aria-pressed=true]{background:#222;color:white}canvas{flex:1;min-height:0;width:100%;display:block;touch-action:none}input[type=range]{width:80px;touch-action:pan-x}/* Opaque full-width fixed top edge in the toolbar's own top colour, so the iOS status-bar blur blends dark into dark instead of hazing the toolbar. */#sk-status-edge{display:none;pointer-events:none}@media(orientation:portrait){html.sk-ios-standalone #sk-status-edge{display:block;position:fixed;top:0;left:0;right:0;height:max(1px,var(--sk-top-clearance));background-color:#343d45;z-index:39998}}</style><script>
 /* Flight recorder: keeps the last input events and errors in storage, so after a problem and a reopen the About screen can show what happened just before it. */
 (()=>{const KEY='sk-flight-v1',t0=Date.now(),log=[];let prev=null;try{prev=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 const short=el=>{if(!el||!el.closest)return '-';const b=el.closest('button,[role=button],input,select,canvas,svg,.skpanel');const n=b||el;return (n.getAttribute&&(n.getAttribute('aria-label')||n.id)||n.className||n.tagName||'-').toString().split(' ').slice(0,2).join(' ').slice(0,18)};
@@ -486,7 +486,7 @@ const primitives=group('Primitives');const primitiveNames=[['circle','Circle'],[
  let editIndex=-1;const save=()=>{try{localStorage.setItem(PK,JSON.stringify(palette))}catch(_){}};
  function use(c){const inp=get('color');inp.value=c;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));recent=[c,...recent.filter(x=>x!==c)].slice(0,8);try{localStorage.setItem(RK,JSON.stringify(recent))}catch(_){}draw()}
  function sw(c,i,isRecent){const b=document.createElement('button');b.type='button';b.style.background=c;b.dataset.color=c;if(!isRecent)b.dataset.index=i;b.setAttribute('aria-label',(isRecent?'Recent color ':'Color ')+c);b.setAttribute('aria-pressed',String(c===get('color').value.toLowerCase()));
-  b.onclick=()=>{if(editing&&!isRecent){editIndex=i;picker.value=palette[i];picker.click();return}use(c)};return b}
+  b.onclick=()=>{if(editing&&!isRecent){editIndex=i;picker.value=palette[i];if(window.skShade)window.skShade.open(palette[i],{done:v=>{picker.value=v;picker.dispatchEvent(new Event('change'))},cancel:()=>{editIndex=-1}});else picker.click();return}use(c)};return b}
  function draw(){recentGrid.replaceChildren(...recent.map((c,i)=>sw(c,i,true)));recentLab.hidden=recentGrid.hidden=!recent.length;grid.replaceChildren(...palette.map((c,i)=>sw(c,i,false)));colors.classList.toggle('sk-colors-edit',editing)}
  picker.addEventListener('input',()=>{if(editIndex<0)return;palette[editIndex]=picker.value.toLowerCase();save();draw()});picker.addEventListener('change',()=>{if(editIndex<0)return;palette[editIndex]=picker.value.toLowerCase();save();use(palette[editIndex]);editIndex=-1});
  get('sk-colors-edit').onclick=e=>{editing=!editing;e.currentTarget.setAttribute('aria-pressed',String(editing));e.currentTarget.textContent=editing?'Done':'Change colors';draw()};
@@ -1161,15 +1161,15 @@ const sync=()=>{chip.querySelector('span').style.background=input.value;chip.tit
 input.addEventListener('input',sync);input.addEventListener('change',sync);document.addEventListener('sk-drawing-state',sync);
 const recent=()=>{try{const r=JSON.parse(localStorage.getItem('sk-recent-colors-v1')||'[]');return Array.isArray(r)?r.filter(v=>/^#[0-9a-f]{6}$/i.test(v)).slice(0,8):[]}catch(_){return []}};
 function swatch(c){const b=document.createElement('button');b.type='button';b.style.background=c;b.dataset.color=c.toLowerCase();b.setAttribute('aria-label','Color '+c);b.onclick=()=>{window.skUseColor?.(c);close()};return b}
-function build(){pop.replaceChildren();const rc=recent();if(rc.length){const l=document.createElement('div');l.className='l';l.textContent='Recent';const g=document.createElement('div');g.className='g';g.append(...rc.map(swatch));pop.append(l,g)}
+function build(){pop.replaceChildren();const hd=window.skPopHeader?.();if(hd)pop.append(hd);const rc=recent();if(rc.length){const l=document.createElement('div');l.className='l';l.textContent='Recent';const g=document.createElement('div');g.className='g';g.append(...rc.map(swatch));pop.append(l,g)}
  const l2=document.createElement('div');l2.className='l';l2.textContent='Colors';const g2=document.createElement('div');g2.className='g';g2.id='sk-pop-box';g2.append(...(window.skPalette?.()||[]).map(swatch));
- const r=document.createElement('div');r.className='r';r.innerHTML='<button type="button" data-a="more">More colors</button><button type="button" data-a="edit">Edit color box</button>';
- r.querySelector('[data-a=more]').onclick=()=>{more.value=input.value;more.click()};r.querySelector('[data-a=edit]').onclick=()=>{close();document.querySelector('[aria-label="Open Colors tool window"]')?.click()};pop.append(l2,g2,r);sync()}
+ const r=document.createElement('div');r.className='r';r.innerHTML='<button type="button" data-a="more">More colors</button><button type="button" data-a="pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l4 4M12.5 7.5l4 4L8 20H4v-4zM15 5l1.6-1.6a2 2 0 0 1 2.8 0l1.2 1.2a2 2 0 0 1 0 2.8L19 9"/></svg>Eyedropper</button>';const r2=document.createElement('div');r2.className='r';r2.innerHTML='<button type="button" data-a="edit">Edit color box</button>';
+ r.querySelector('[data-a=more]').onclick=()=>{if(!window.skShade){more.value=input.value;more.click();return}const was=input.value;close();window.skShade.open(was,{done:c=>window.skUseColor?.(c)})};r.querySelector('[data-a=pick]').onclick=()=>window.skDropper?.start();r2.querySelector('[data-a=edit]').onclick=()=>{close();document.querySelector('[aria-label="Open Colors tool window"]')?.click()};pop.append(l2,g2,r,r2);sync()}
 more.addEventListener('input',()=>{input.value=more.value;input.dispatchEvent(new Event('input',{bubbles:true}))});more.addEventListener('change',()=>{window.skUseColor?.(more.value.toLowerCase());close()});
-function place(){const r=chip.getBoundingClientRect(),W=pop.offsetWidth||258;pop.style.left=Math.max(8,Math.min(innerWidth-W-8,r.right-W))+'px';pop.style.top=(r.bottom+8)+'px';pop.style.maxHeight=(innerHeight-r.bottom-16)+'px';pop.style.overflow='auto'}
+function place(){if(window.skPopPlace?.(pop))return;const r=chip.getBoundingClientRect(),W=pop.offsetWidth||258;pop.style.left=Math.max(8,Math.min(innerWidth-W-8,r.right-W))+'px';pop.style.top=(r.bottom+8)+'px';pop.style.maxHeight=(innerHeight-r.bottom-16)+'px';pop.style.overflow='auto'}
 function open(){build();pop.hidden=false;place();chip.setAttribute('aria-expanded','true')}function close(){pop.hidden=true;chip.setAttribute('aria-expanded','false')}
 chip.addEventListener('click',e=>{e.stopPropagation();pop.hidden?open():close()});
-document.addEventListener('pointerdown',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!chip.contains(e.target))close()},true);addEventListener('resize',()=>{if(!pop.hidden)place()});
+document.addEventListener('pointerdown',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!chip.contains(e.target)&&!e.target.closest?.('#sk-shade'))close()},true);addEventListener('resize',()=>{if(!pop.hidden)place()});
 window.skColorPop={open,close};sync();requestAnimationFrame(()=>dispatchEvent(new Event('resize')));document.fonts?.ready?.then(()=>requestAnimationFrame(()=>dispatchEvent(new Event('resize'))))})();
 </script>
 <script>
@@ -1190,6 +1190,125 @@ const schedule=()=>{if(!frame)frame=requestAnimationFrame(balance)};
 new ResizeObserver(schedule).observe(tb);new ResizeObserver(schedule).observe(dock);new MutationObserver(schedule).observe(dock,{childList:true});
 addEventListener('resize',schedule);addEventListener('orientationchange',schedule);document.fonts?.ready?.then(schedule);balance();
 window.skToolbarBalance=()=>{balance();return {even,shift}};
+})();
+</script>
+<script>
+/* Build 101: colour tools that are SketchPad's own, so they work the same on every phone.
+   1. "More colors" opens SketchPad's own any-colour picker (a shade square, a rainbow strip and a colour code box).
+      It replaces the phone's hidden system picker, which did not open on iPhone. The colour box editor uses it too.
+   2. The colour popup has a title bar: drag it anywhere, it stays there; double-tap the bar to send it back under the colour dot.
+   3. Eyedropper: touch the drawing (ink, shapes, stickers or a photo) and the colour under your finger becomes the tool's colour. */
+(()=>{const pad=document.getElementById('pad'),svg=document.getElementById('objects'),stage=document.getElementById('stage'),input=document.getElementById('color');if(!pad||!svg||!stage||!input)return;
+const el=(tag,attrs={},html='')=>{const e=document.createElement(tag);for(const k in attrs)e.setAttribute(k,attrs[k]);e.innerHTML=html;return e};
+const css=document.createElement('style');css.textContent=`
+#sk-color-pop .t,#sk-shade .t{display:flex;align-items:center;justify-content:space-between;margin:-10px -10px 8px;padding:6px 6px 6px 12px;border-radius:13px 13px 0 0;background:linear-gradient(180deg,#183563,#0d1f3f);color:#f4f7fa;border-bottom:1px solid #9fb2c6;font:700 12px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.08em;text-transform:uppercase;touch-action:none;cursor:move;user-select:none;-webkit-user-select:none}
+#sk-color-pop .t button,#sk-shade .t button{width:32px;height:32px;min-height:0;padding:0;border-radius:8px;border:1px solid rgba(200,214,228,.45);background:rgba(255,255,255,.12);color:#fff;font:400 20px/1 -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer}
+#sk-color-pop .r+.r{margin-top:6px}#sk-color-pop .r button svg{width:16px;height:16px;vertical-align:-3px;margin-right:5px}
+#sk-shade{position:fixed;z-index:2147482500;width:258px;box-sizing:border-box;padding:10px;border-radius:14px;background:#f7f9fb;border:1px solid #9fb2c6;box-shadow:0 12px 30px rgba(10,26,54,.35),0 0 0 1px rgba(59,140,255,.12);font:13px -apple-system,BlinkMacSystemFont,sans-serif;color:#0f2447}
+#sk-shade[hidden],#sk-dropper[hidden],#sk-dropper-bar[hidden],#sk-dropper-loupe[hidden]{display:none}
+#sk-shade .a{position:relative;touch-action:none;border-radius:8px;border:1px solid rgba(0,0,0,.25);overflow:hidden;cursor:crosshair}
+#sk-shade .a canvas{display:block;width:100%;height:100%}
+#sk-shade .sv{height:150px}#sk-shade .hue{height:26px;margin-top:8px}
+#sk-shade .k{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.6);pointer-events:none}
+#sk-shade .hue .k{top:50%;width:10px;height:26px;margin:-13px 0 0 -5px;border-radius:5px}
+#sk-shade .p{display:flex;align-items:center;gap:8px;margin:10px 0}
+#sk-shade .p i{flex:0 0 38px;height:38px;border-radius:8px;border:1px solid rgba(0,0,0,.3)}
+#sk-shade .p span{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#2a5fae}
+#sk-shade .p input{flex:1;min-width:0;height:38px;box-sizing:border-box;padding:0 8px;border-radius:8px;border:1px solid #c3cfdb;background:#fff;color:#0f2447;font:600 16px ui-monospace,Menlo,monospace;text-transform:uppercase}
+#sk-shade .r{display:flex;gap:6px}#sk-shade .r button{flex:1;min-height:40px;border-radius:10px;border:1px solid #c3cfdb;background:#fff;color:#0f2447;font:600 14px -apple-system,BlinkMacSystemFont,sans-serif}
+#sk-shade .r button[data-a=use]{background:linear-gradient(180deg,#1d3f73,#122b52);color:#fff;border-color:#122b52}
+#sk-dropper{position:fixed;z-index:30000;touch-action:none;cursor:crosshair;background:transparent}
+#sk-dropper-bar{position:fixed;z-index:30001;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:20px;background:linear-gradient(180deg,#183563,#0d1f3f);color:#f4f7fa;border:1px solid #9fb2c6;box-shadow:0 4px 14px rgba(10,26,54,.4);font:600 13px -apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap}
+#sk-dropper-bar button{min-height:32px;padding:0 12px;border-radius:16px;border:1px solid rgba(200,214,228,.45);background:rgba(255,255,255,.14);color:#fff;font:600 13px -apple-system,BlinkMacSystemFont,sans-serif}
+#sk-dropper-loupe{position:fixed;z-index:30002;width:64px;height:64px;margin:-96px 0 0 -32px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 1.5px #0d1f3f,0 6px 16px rgba(0,0,0,.45);pointer-events:none}
+#sk-dropper-loupe b{position:absolute;left:50%;top:100%;transform:translate(-50%,6px);padding:2px 7px;border-radius:9px;background:#0d1f3f;color:#fff;font:600 11px ui-monospace,Menlo,monospace;text-transform:uppercase}`;document.head.append(css);
+
+/* ---- colour maths ---- */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const hex2=n=>Math.round(clamp(n,0,255)).toString(16).padStart(2,'0'),rgbHex=(r,g,b)=>'#'+hex2(r)+hex2(g)+hex2(b);
+const parseHex=v=>{let m=/^#?([0-9a-f]{6})$/i.exec(String(v).trim());if(!m){const s=/^#?([0-9a-f]{3})$/i.exec(String(v).trim());if(!s)return null;m=[0,s[1].replace(/./g,'$&$&')]}const n=parseInt(m[1],16);return [n>>16&255,n>>8&255,n&255]};
+function hsvRgb(h,s,v){const c=v*s,x=c*(1-Math.abs(h/60%2-1)),m=v-c;const [r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];return [(r+m)*255,(g+m)*255,(b+m)*255]}
+function rgbHsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return [h,mx?d/mx:0,mx]}
+
+/* ---- a box you can drag by its title bar; the place is remembered ---- */
+function readPos(key){try{const v=JSON.parse(localStorage.getItem(key)||'null');if(v&&isFinite(v.x)&&isFinite(v.y))return {x:+v.x,y:+v.y}}catch(_){}return null}
+function fit(box,x,y){const w=box.offsetWidth,h=box.offsetHeight;box.style.left=clamp(x,4,Math.max(4,innerWidth-w-4))+'px';box.style.top=clamp(y,4,Math.max(4,innerHeight-Math.min(h,60)-4))+'px'}
+function draggable(box,bar,key,home){let d=null;
+ bar.addEventListener('pointerdown',e=>{if(e.target.closest('button')||(e.pointerType==='mouse'&&e.button!==0))return;e.preventDefault();const r=box.getBoundingClientRect();d={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top,x:e.clientX,y:e.clientY,moved:false};try{bar.setPointerCapture(e.pointerId)}catch(_){}});
+ bar.addEventListener('pointermove',e=>{if(!d||d.id!==e.pointerId)return;if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<4)return;d.moved=true;fit(box,e.clientX-d.dx,e.clientY-d.dy)});
+ const end=e=>{if(!d||d.id!==e.pointerId)return;const moved=d.moved;d=null;try{bar.releasePointerCapture(e.pointerId)}catch(_){}if(moved){const r=box.getBoundingClientRect();try{localStorage.setItem(key,JSON.stringify({x:r.left,y:r.top}))}catch(_){}}};
+ bar.addEventListener('pointerup',end);bar.addEventListener('pointercancel',end);
+ bar.addEventListener('dblclick',e=>{if(e.target.closest('button'))return;try{localStorage.removeItem(key)}catch(_){}home()})}
+
+/* ---- 2. movable colour popup: the colour-button script asks for this title bar each time it opens ---- */
+const POP='sk-color-pop-pos-v1';
+window.skPopHeader=()=>{const pop=document.getElementById('sk-color-pop'),t=el('div',{class:'t'},'<span>Colors</span><button type="button" aria-label="Close colors">&times;</button>');
+ t.querySelector('button').onclick=()=>window.skColorPop?.close();draggable(pop,t,POP,()=>{window.skColorPop?.close();window.skColorPop?.open()});return t};
+window.skPopPlace=pop=>{const p=readPos(POP);if(!p)return false;pop.style.maxHeight=(innerHeight-16)+'px';pop.style.overflow='auto';fit(pop,p.x,p.y);return true};
+
+/* ---- 1. SketchPad's own any-colour picker ---- */
+const SHADE='sk-shade-pos-v1',shade=el('div',{id:'sk-shade',role:'dialog','aria-label':'Any color'},
+ '<div class="t"><span>Any color</span><button type="button" data-a="cancel" aria-label="Close any color">&times;</button></div>'+
+ '<div class="a sv" role="slider" aria-label="Shade"><canvas width="236" height="150"></canvas><div class="k"></div></div>'+
+ '<div class="a hue" role="slider" aria-label="Rainbow"><canvas width="236" height="26"></canvas><div class="k"></div></div>'+
+ '<div class="p"><i data-a="old" title="Before"></i><i data-a="new" title="New"></i><span>Code</span><input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="7" aria-label="Color code"></div>'+
+ '<div class="r"><button type="button" data-a="cancel">Cancel</button><button type="button" data-a="use">Use color</button></div>');
+shade.hidden=true;document.body.append(shade);
+const svBox=shade.querySelector('.sv'),hueBox=shade.querySelector('.hue'),svCan=svBox.querySelector('canvas'),hueCan=hueBox.querySelector('canvas'),svKnob=svBox.querySelector('.k'),hueKnob=hueBox.querySelector('.k'),codeBox=shade.querySelector('.p input'),oldChip=shade.querySelector('[data-a=old]'),newChip=shade.querySelector('[data-a=new]');
+let H=0,S=0,V=0,job=null;
+{const g=hueCan.getContext('2d'),gr=g.createLinearGradient(0,0,hueCan.width,0);for(let i=0;i<=6;i++)gr.addColorStop(i/6,'hsl('+i*60+',100%,50%)');g.fillStyle=gr;g.fillRect(0,0,hueCan.width,hueCan.height)}
+const current=()=>rgbHex(...hsvRgb(H,S,V));
+function paint(fromCode){const g=svCan.getContext('2d'),w=svCan.width,h=svCan.height;g.fillStyle='hsl('+H+',100%,50%)';g.fillRect(0,0,w,h);
+ let gr=g.createLinearGradient(0,0,w,0);gr.addColorStop(0,'#fff');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);
+ gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'#000');g.fillStyle=gr;g.fillRect(0,0,w,h);
+ const c=current();svKnob.style.left=S*100+'%';svKnob.style.top=(1-V)*100+'%';svKnob.style.background=c;hueKnob.style.left=H/360*100+'%';hueKnob.style.background='hsl('+H+',100%,50%)';newChip.style.background=c;if(!fromCode)codeBox.value=c.toUpperCase();
+ svBox.setAttribute('aria-valuetext',c);job?.live?.(c)}
+function setHex(v,fromCode){const rgb=parseHex(v);if(!rgb)return false;const [h,s,val]=rgbHsv(...rgb);if(s>0&&val>0)H=h;S=s;V=val;paint(fromCode);return true}
+function track(box,move){let id=null;const at=e=>{const r=box.getBoundingClientRect();move(clamp((e.clientX-r.left)/r.width,0,1),clamp((e.clientY-r.top)/r.height,0,1))};
+ box.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();id=e.pointerId;try{box.setPointerCapture(id)}catch(_){}codeBox.blur();at(e)});
+ box.addEventListener('pointermove',e=>{if(e.pointerId===id)at(e)});const end=e=>{if(e.pointerId===id)id=null};box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end)}
+track(svBox,(x,y)=>{S=x;V=1-y;paint()});track(hueBox,x=>{H=Math.min(359.999,x*360);paint()});
+codeBox.addEventListener('input',()=>{setHex(codeBox.value,true)});codeBox.addEventListener('change',()=>{if(!setHex(codeBox.value))codeBox.value=current().toUpperCase();else codeBox.value=current().toUpperCase()});
+codeBox.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();codeBox.blur();finish(true)}});
+function home(){const chip=document.getElementById('sk-color-chip'),r=chip?chip.getBoundingClientRect():{right:innerWidth-8,bottom:60};fit(shade,r.right-shade.offsetWidth,r.bottom+8)}
+function finish(use){if(shade.hidden)return;const j=job,c=current();job=null;shade.hidden=true;if(use)j?.done?.(c);else j?.cancel?.()}
+shade.addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(a==='use')finish(true);else if(a==='cancel')finish(false);else if(a==='old')setHex(oldChip.dataset.color)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!shade.hidden)finish(false)});
+draggable(shade,shade.querySelector('.t'),SHADE,home);
+addEventListener('resize',()=>{if(!shade.hidden){const r=shade.getBoundingClientRect();fit(shade,r.left,r.top)}});
+window.skShade={open(color,j={}){if(!shade.hidden)finish(false);job=null;const start=parseHex(color)?color.toLowerCase():'#222222';oldChip.style.background=start;oldChip.dataset.color=start;H=0;setHex(start);job=j;shade.hidden=false;const p=readPos(SHADE);if(p)fit(shade,p.x,p.y);else home()},
+ close:()=>finish(false),set:v=>setHex(v),value:current,isOpen:()=>!shade.hidden};
+
+/* ---- 3. eyedropper ---- */
+const cover=el('div',{id:'sk-dropper','aria-label':'Touch a color on your drawing'}),barEl=el('div',{id:'sk-dropper-bar',role:'status'},'<span>Touch a color on your drawing</span><button type="button">Cancel</button>'),loupe=el('div',{id:'sk-dropper-loupe'},'<b></b>');
+cover.hidden=barEl.hidden=loupe.hidden=true;document.body.append(cover,barEl,loupe);
+let shot=null,dropId=null,dropColor=null,dropToken=0;const photoData=new Map();
+async function asData(href){if(!/^blob:/.test(href))return href;let d=photoData.get(href);if(d)return d;const blob=await (await fetch(href)).blob();d=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(blob)});photoData.set(href,d);return d}
+/* One still picture of exactly what is on the paper: white paper, then ink, then shapes, stickers and photos on top (as on screen). */
+async function snapshot(){const c=document.createElement('canvas');c.width=pad.width;c.height=pad.height;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(pad,0,0);
+ try{const cw=Math.max(1,stage.clientWidth),ch=Math.max(1,stage.clientHeight),cl=svg.cloneNode(true);cl.removeAttribute('style');
+  for(const n of cl.querySelectorAll('#sk-line-nodes,#sk-snap-mark,#sk-line-draft,.sk-handle,foreignObject'))n.remove();
+  for(const n of cl.querySelectorAll('g[pointer-events="none"]'))if(/stroke-dasharray/.test(n.outerHTML)&&n.querySelector('rect'))n.remove();
+  if(cl.childElementCount){for(const im of cl.querySelectorAll('image')){const h=im.getAttribute('href')||im.getAttributeNS('http://www.w3.org/1999/xlink','href');if(h)im.setAttribute('href',await asData(h))}
+   cl.setAttribute('xmlns','http://www.w3.org/2000/svg');cl.setAttribute('width',cw);cl.setAttribute('height',ch);cl.setAttribute('viewBox','0 0 '+cw+' '+ch);
+   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(cl)],{type:'image/svg+xml'}));
+   try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(Error('shapes could not be read'));i.src=url});x.drawImage(img,0,0,c.width,c.height)}finally{URL.revokeObjectURL(url)}}
+  x.getImageData(0,0,1,1)}catch(e){console.warn('Eyedropper: reading ink only',e);x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(pad,0,0)}
+ return {c,x}}
+function sample(e){if(!shot)return null;const r=pad.getBoundingClientRect(),px=Math.floor((e.clientX-r.left)/r.width*shot.c.width),py=Math.floor((e.clientY-r.top)/r.height*shot.c.height);if(px<0||py<0||px>=shot.c.width||py>=shot.c.height)return null;const d=shot.x.getImageData(px,py,1,1).data;return rgbHex(d[0],d[1],d[2])}
+function layout(){const r=stage.getBoundingClientRect();Object.assign(cover.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});barEl.style.left=clamp(r.left+r.width/2-barEl.offsetWidth/2,4,Math.max(4,innerWidth-barEl.offsetWidth-4))+'px';barEl.style.top=(r.top+10)+'px'}
+function show(e){const c=sample(e);if(!c)return;dropColor=c;loupe.hidden=false;loupe.style.left=e.clientX+'px';loupe.style.top=Math.max(100,e.clientY)+'px';loupe.style.background=c;loupe.firstChild.textContent=c}
+function stopDrop(){dropToken++;cover.hidden=barEl.hidden=loupe.hidden=true;shot=null;dropId=null;dropColor=null;document.documentElement.classList.remove('sk-dropping')}
+async function startDrop(){if(!cover.hidden)return;const token=++dropToken;window.skColorPop?.close();if(!shade.hidden)finish(false);cover.hidden=barEl.hidden=false;layout();document.documentElement.classList.add('sk-dropping');
+ const s=await snapshot();if(token!==dropToken)return;shot=s}
+cover.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();if(dropId!==null)return;dropId=e.pointerId;try{cover.setPointerCapture(dropId)}catch(_){}show(e)});
+cover.addEventListener('pointermove',e=>{if(e.pointerId===dropId)show(e)});
+cover.addEventListener('pointerup',e=>{if(e.pointerId!==dropId)return;show(e);const c=dropColor;if(!shot){dropId=null;return}stopDrop();if(c)window.skUseColor?.(c)});
+cover.addEventListener('pointercancel',e=>{if(e.pointerId===dropId){dropId=null;dropColor=null;loupe.hidden=true}});
+for(const t of ['touchstart','touchmove','touchend'])cover.addEventListener(t,e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+barEl.querySelector('button').onclick=stopDrop;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!cover.hidden)stopDrop()});
+addEventListener('resize',()=>{if(!cover.hidden)stopDrop()});
+window.skDropper={start:startDrop,stop:stopDrop,active:()=>!cover.hidden,ready:()=>!!shot,colorAt:async(x,y)=>{const keep=shot;shot=await snapshot();const c=sample({clientX:x,clientY:y});shot=keep;return c}};
 })();
 </script>
 <style id="sk-brand-theme">
