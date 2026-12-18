@@ -22,3 +22,4 @@ jobs:
       - run: node tests/performance-stability-browser.cjs
       - run: node tests/toolbar-tidy-browser.cjs
       - run: node tests/color-tools-browser.cjs
+      - run: node tests/paint-browser.cjs
