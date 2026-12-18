@@ -1,6 +1,6 @@
 # StyleKnight SketchPad — Handoff
 
-_Last updated: December 17, 2026 · Live build: **99**_
+_Last updated: December 17, 2026 · Live build: **100**_
 
 **Live app (the one and only Home Screen address):** https://styleknight72.github.io/Sketchpad/
 **Repo:** `Styleknight72/Sketchpad` · default branch `main` · served by GitHub Pages from the root of `main`.
@@ -55,19 +55,20 @@ All tests are in `tests/`:
 | `stability-regression.cjs` | 30 static checks, including that the meta build matches `sw.js` BUILD |
 | `adaptive-dock-regression.cjs` | Toolbar (dock) slot math and presets |
 | `adaptive-dock-browser.cjs` | Chromium + WebKit: portrait/landscape/tablet toolbar sizing, persistence, drawing, Undo/Redo, Refresh, reload |
+| `toolbar-tidy-browser.cjs` | Chromium + WebKit: measured toolbar gaps, centred colour dot, Undo/Redo size and touch area, Eraser bar, own colour per tool, at 8 screen sizes |
 | `performance-stability-browser.cjs` | Chromium + WebKit: about 45 checks covering every feature from Builds 68–99 (photos, ink cache, windows, handles, stickers, zoom, quick bar, install card, lines, snapping, splitting, curves, line Transform, coloring, Fill, colour button) |
 
 Run them locally:
 ```
 npm install --no-save playwright && npx playwright install chromium webkit
 node tests/stability-regression.cjs && node tests/adaptive-dock-regression.cjs
-node tests/adaptive-dock-browser.cjs && node tests/performance-stability-browser.cjs
+node tests/adaptive-dock-browser.cjs && node tests/performance-stability-browser.cjs && node tests/toolbar-tidy-browser.cjs
 ```
-CI runs the same four on every push to an `experiment/**` branch (`.github/workflows/experimental-browser-regression.yml`).
+CI runs the same five on every push to an `experiment/**` branch (`.github/workflows/experimental-browser-regression.yml`).
 
 Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves`, `skCurveCtrl`, `skLineJoints`, `skLineTool`,
 `skSplitLines`, `skSetZoom`, `skView`, `skMakeEditable`, `skSmoothJoin`, `skPalette`, `skUseColor`, `skSharedColor`,
-`skStayInside`, `skFillAt`, `skShowInstallGuide`.
+`skStayInside`, `skFillAt`, `skShowInstallGuide`, `skToolbarBalance`.
 
 ## 4. Code map (inside `index.html`)
 
@@ -82,7 +83,9 @@ Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves
   `setCurve`, `splitLineAt`, `polyCross`, `endSnap`, `onLineSnap`. Options: `outline`, `outlineWidth`, `dash`, `startHead`.
 - **Fill:** a stroke with `tool:'fill'` and `fill:{W,H,r}`, rows of spans on a 2× grid, drawn with `destination-over` so it sits under the lines.
   "Stay inside the lines" adds `clip` (same format) to a stroke.
-- **Colour:** one shared ink colour by default (`sk-shared-color-v1`). There is a toolbar colour button (`#sk-color-chip`) with a popup,
+- **Colour:** each tool keeps its own ink colour by default (Build 100; `sk-shared-color-v2` = `on` shares one colour). The Eraser has no colour.
+  Do not extend the Undo/Redo touch area downward: browsers retarget a tap on the separator to the nearest button (the dock test catches it).
+  There is a toolbar colour button (`#sk-color-chip`) with a popup,
   and the Colors window (64 editable swatches).
 - **Later scripts** (near the end of the file): pinch zoom, install card, Fill/Stay-inside, colour button, then the brand theme `<style>`.
 - **Saved settings (localStorage):** `sk-current-tools-v1`, `sk-current-tools-recency-v1`, `sk-current-tool-last-v1`,
@@ -112,6 +115,7 @@ Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves
 | 97 | Crayon, Colored pencil, Colors window (64 editable swatches + recent) |
 | 98 | Fill tool (closes small gaps; refill replaces) and Stay inside the lines |
 | 99 | One shared colour for all tools; colour button on the toolbar; tighter portrait toolbar spacing so 5 tool slots remain |
+| 100 | Toolbar tidy: Undo/Redo the same size as the other buttons (toolbar is 16 pt shorter), even spacing with the colour dot centred in portrait, no colour bar on the Eraser; **each tool keeps its own colour by default** (shared colour is now the option, key `sk-shared-color-v2`) |
 
 ## 6. Known limits (intended, told to Steve)
 
