@@ -1282,7 +1282,7 @@ window.skShade={open(color,j={}){if(!shade.hidden)finish(false);job=null;const s
 /* ---- 3. eyedropper ---- */
 const cover=el('div',{id:'sk-dropper','aria-label':'Touch a color on your drawing'}),barEl=el('div',{id:'sk-dropper-bar',role:'status'},'<span>Touch a color on your drawing</span><button type="button">Cancel</button>'),loupe=el('div',{id:'sk-dropper-loupe'},'<b></b>');
 cover.hidden=barEl.hidden=loupe.hidden=true;document.body.append(cover,barEl,loupe);
-let shot=null,dropId=null,dropColor=null,dropToken=0,dropNote='';const photoData=new Map();
+let shot=null,dropId=null,dropColor=null,dropToken=0,dropNote='';const dropNotes=[];const photoData=new Map();
 async function asData(href){if(!/^blob:/.test(href))return href;let d=photoData.get(href);if(d)return d;const blob=await (await fetch(href)).blob();d=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(blob)});photoData.set(href,d);return d}
 /* One still picture of exactly what is on the paper: white paper, then ink, then shapes, stickers and photos on top (as on screen). */
 async function snapshot(){const c=document.createElement('canvas');c.width=pad.width;c.height=pad.height;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(pad,0,0);
@@ -1293,7 +1293,7 @@ async function snapshot(){const c=document.createElement('canvas');c.width=pad.w
    cl.setAttribute('xmlns','http://www.w3.org/2000/svg');cl.setAttribute('width',cw);cl.setAttribute('height',ch);cl.setAttribute('viewBox','0 0 '+cw+' '+ch);
    const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(cl)],{type:'image/svg+xml'}));
    try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(Error('shapes could not be read'));i.src=url});x.drawImage(img,0,0,c.width,c.height)}finally{URL.revokeObjectURL(url)}}
-  x.getImageData(0,0,1,1);dropNote=''}catch(e){console.warn('Eyedropper: reading ink only',e);dropNote=String(e&&e.message||e);const c2=document.createElement('canvas');c2.width=pad.width;c2.height=pad.height;const x2=c2.getContext('2d',{willReadFrequently:true});x2.fillStyle='#fff';x2.fillRect(0,0,c2.width,c2.height);x2.drawImage(pad,0,0);return {c:c2,x:x2}}
+  x.getImageData(0,0,1,1);dropNote=''}catch(e){console.warn('Eyedropper: reading ink only',e);dropNote=String(e&&e.name||'')+': '+String(e&&e.message||e);dropNotes.push(dropNote);if(dropNotes.length>6)dropNotes.shift();const c2=document.createElement('canvas');c2.width=pad.width;c2.height=pad.height;const x2=c2.getContext('2d',{willReadFrequently:true});x2.fillStyle='#fff';x2.fillRect(0,0,c2.width,c2.height);x2.drawImage(pad,0,0);return {c:c2,x:x2}}
  return {c,x}}
 function sample(e){if(!shot)return null;const r=pad.getBoundingClientRect(),px=Math.floor((e.clientX-r.left)/r.width*shot.c.width),py=Math.floor((e.clientY-r.top)/r.height*shot.c.height);if(px<0||py<0||px>=shot.c.width||py>=shot.c.height)return null;try{const d=shot.x.getImageData(px,py,1,1).data;return rgbHex(d[0],d[1],d[2])}catch(err){dropNote=String(err&&err.message||err);return null}}
 function layout(){const r=stage.getBoundingClientRect();Object.assign(cover.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});barEl.style.left=clamp(r.left+r.width/2-barEl.offsetWidth/2,4,Math.max(4,innerWidth-barEl.offsetWidth-4))+'px';barEl.style.top=(r.top+10)+'px'}
@@ -1309,7 +1309,7 @@ for(const t of ['touchstart','touchmove','touchend'])cover.addEventListener(t,e=
 barEl.querySelector('button').onclick=stopDrop;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!cover.hidden)stopDrop()});
 /* The app sends itself 'resize' while it settles (fonts, photos, rotation). The eyedropper stays on and takes a fresh picture. */
 addEventListener('resize',()=>{if(cover.hidden)return;layout();const token=++dropToken;snapshot().then(s=>{if(token===dropToken&&!cover.hidden)shot=s})});
-window.skDropper={note:()=>dropNote,start:startDrop,stop:stopDrop,active:()=>!cover.hidden,ready:()=>!!shot,colorAt:async(x,y)=>{const keep=shot;shot=await snapshot();const c=sample({clientX:x,clientY:y});shot=keep;return c}};
+window.skDropper={note:()=>dropNote,notes:()=>dropNotes.slice(),start:startDrop,stop:stopDrop,active:()=>!cover.hidden,ready:()=>!!shot,colorAt:async(x,y)=>{const keep=shot;shot=await snapshot();const c=sample({clientX:x,clientY:y});shot=keep;return c}};
 })();
 </script>
 <style id="sk-brand-theme">

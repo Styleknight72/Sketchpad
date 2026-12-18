@@ -104,6 +104,7 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  assert.equal(await page.evaluate(()=>window.skPalette()[0]),'#0a7d5c','the swatch changed');assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('sk-palette-v1'))[0]),'#0a7d5c','and is saved');
  await page.locator('#sk-colors-reset').click();
  assert.deepEqual(errors,[],'no script errors: '+errors.join(' | '));
+ const notes=await page.evaluate(()=>window.skDropper.notes());if(notes.length)console.log(name+': eyedropper fell back to ink-only '+notes.length+' time(s): '+notes.join(' | '));
  console.log(name+': PASS colour tools (own any-colour picker, movable popup, eyedropper on ink/photo/shape/zoom, colour box editing)');
  }finally{await browser.close()}}
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
