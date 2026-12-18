@@ -1,6 +1,6 @@
 # StyleKnight SketchPad — Handoff
 
-_Last updated: December 17, 2026 · Live build: **101**_
+_Last updated: December 17, 2026 · Live build: **102**_
 
 **Live app (the one and only Home Screen address):** https://styleknight72.github.io/Sketchpad/
 **Repo:** `Styleknight72/Sketchpad` · default branch `main` · served by GitHub Pages from the root of `main`.
@@ -57,19 +57,20 @@ All tests are in `tests/`:
 | `adaptive-dock-browser.cjs` | Chromium + WebKit: portrait/landscape/tablet toolbar sizing, persistence, drawing, Undo/Redo, Refresh, reload |
 | `toolbar-tidy-browser.cjs` | Chromium + WebKit: measured toolbar gaps, centred colour dot, Undo/Redo size and touch area, Eraser bar, own colour per tool, at 8 screen sizes |
 | `color-tools-browser.cjs` | Chromium + WebKit: any-colour picker (touch, drag, typed code, Cancel), movable popup and picker, eyedropper on ink/photo/sticker/zoomed view, colour box editing |
+| `paint-browser.cjs` | Chromium + WebKit: brush tools in menu/dock, taper widths, flat-brush thin/broad, opacity coat maths, undo/redo/eraser/stay-inside/rotation, eyedropper, Refresh, live-stroke speed and stability on a 2,000-point stroke, 300-stroke busy painting. `ENGINE=webkit` runs one engine |
 | `performance-stability-browser.cjs` | Chromium + WebKit: about 45 checks covering every feature from Builds 68–99 (photos, ink cache, windows, handles, stickers, zoom, quick bar, install card, lines, snapping, splitting, curves, line Transform, coloring, Fill, colour button) |
 
 Run them locally:
 ```
 npm install --no-save playwright && npx playwright install chromium webkit
 node tests/stability-regression.cjs && node tests/adaptive-dock-regression.cjs
-node tests/adaptive-dock-browser.cjs && node tests/performance-stability-browser.cjs && node tests/toolbar-tidy-browser.cjs && node tests/color-tools-browser.cjs
+node tests/adaptive-dock-browser.cjs && node tests/performance-stability-browser.cjs && node tests/toolbar-tidy-browser.cjs && node tests/color-tools-browser.cjs && node tests/paint-browser.cjs
 ```
-CI runs the same six on every push to an `experiment/**` branch (`.github/workflows/experimental-browser-regression.yml`).
+CI runs the same seven on every push to an `experiment/**` branch (`.github/workflows/experimental-browser-regression.yml`).
 
 Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves`, `skCurveCtrl`, `skLineJoints`, `skLineTool`,
 `skSplitLines`, `skSetZoom`, `skView`, `skMakeEditable`, `skSmoothJoin`, `skPalette`, `skUseColor`, `skSharedColor`,
-`skStayInside`, `skFillAt`, `skShowInstallGuide`, `skToolbarBalance`, `skShade`, `skDropper`, `skColorPop`.
+`skStayInside`, `skFillAt`, `skShowInstallGuide`, `skToolbarBalance`, `skShade`, `skDropper`, `skColorPop`, `skPaint`.
 
 ## 4. Code map (inside `index.html`)
 
@@ -89,6 +90,10 @@ Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves
   There is a toolbar colour button (`#sk-color-chip`) with a popup,
   and the Colors window (64 editable swatches).
 - **Never rely on a hidden `<input type=color>` and `.click()`** to open the phone's colour picker: it did not open on Steve's iPhone. Use `window.skShade.open(color,{done,cancel})`.
+- **Paint plan (Steve, Dec 18 2026: "do the best we can without skipping any steps").** One tested build per step:
+  1. done in 102: opacity + Round/Flat brush. 2. Airbrush (soft edge). 3. A paint sheet under the ink lines (touches stroke storage, undo, eraser, Refresh: the riskiest step). 4. Watercolour that builds up. 5. Blend/smudge, shipped only if it meets a speed limit in the tests.
+  Adding a paint tool: add it to `inkColors`, `penNames`, `penIds`, the tool button list and its glyph, the Tools menu section and `instrumentByName`, the size multiplier in `c.onpointerdown`, and `PAINT`/`stamps` in the Build 102 script. Keep "settled" stamps truly unchangeable (the test checks) and keep `draw(from,to)` in fixed groups of `BATCH`.
+  Speed facts measured in 102 (Playwright, 430x932): a frame of a 2,000-point brush stroke costs about 1-1.6 ms in Chromium and 4-5 ms in WebKit; repainting the whole stroke costs 14-37 ms in Chromium. Playwright's WebKit can differ by one edge pixel between repaints of many see-through coats; the paint test's tolerance is written around that measurement.
 - **Later scripts** (near the end of the file): pinch zoom, install card, Fill/Stay-inside, colour button, then the brand theme `<style>`.
 - **Saved settings (localStorage):** `sk-current-tools-v1`, `sk-current-tools-recency-v1`, `sk-current-tool-last-v1`,
   `sk-drawing-preferences-v1`, `sk-palette-v1`, `sk-recent-colors-v1`, `sk-shared-color-v1`, `sk-stay-inside-v1`, `sk-line-split-v1`,
@@ -119,6 +124,7 @@ Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves
 | 99 | One shared colour for all tools; colour button on the toolbar; tighter portrait toolbar spacing so 5 tool slots remain |
 | 100 | Toolbar tidy: Undo/Redo the same size as the other buttons (toolbar is 16 pt shorter), even spacing with the colour dot centred in portrait, no colour bar on the Eraser; **each tool keeps its own colour by default** (shared colour is now the option, key `sk-shared-color-v2`) |
 | 101 | SketchPad's own any-colour picker (`#sk-shade`, `window.skShade`) replaces the hidden system colour inputs, which did not open on Steve's iPhone; colour popup has a title bar and can be dragged (`sk-color-pop-pos-v1`); **Eyedropper** in the colour popup picks the visible colour from ink, shapes, stickers and photos (`window.skDropper`) |
+| 102 | **Paint, step 1.** Round brush (`brush`) and Flat brush (`flatbrush`) with **Paint opacity** 5-100% per brush (`sk-paint-opacity-v1`, slider in the Colors box and Drawing window). A stroke may carry `alpha`. `paint()` is wrapped for these tools: opaque shape on a spare sheet, laid down once at the stroke's opacity (one even coat per stroke; separate strokes build up). While drawing, only the moving end is repainted (`window.skPaint`) |
 
 ## 6. Known limits (intended, told to Steve)
 
