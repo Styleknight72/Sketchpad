@@ -1170,7 +1170,7 @@ function place(){const r=chip.getBoundingClientRect(),W=pop.offsetWidth||258;pop
 function open(){build();pop.hidden=false;place();chip.setAttribute('aria-expanded','true')}function close(){pop.hidden=true;chip.setAttribute('aria-expanded','false')}
 chip.addEventListener('click',e=>{e.stopPropagation();pop.hidden?open():close()});
 document.addEventListener('pointerdown',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!chip.contains(e.target))close()},true);addEventListener('resize',()=>{if(!pop.hidden)place()});
-window.skColorPop={open,close};sync();requestAnimationFrame(()=>dispatchEvent(new Event('resize')))})();
+window.skColorPop={open,close};sync();requestAnimationFrame(()=>dispatchEvent(new Event('resize')));document.fonts?.ready?.then(()=>requestAnimationFrame(()=>dispatchEvent(new Event('resize'))))})();
 </script>
 <style id="sk-brand-theme">
 /* StyleKnight brand theme (Build 86): navy and silver with a soft blue edge glow, taken from the app icon. The drawing paper stays plain white. */
