@@ -81,7 +81,8 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  await page.locator('.sk-dock-item[data-tool-name="Pencil"]').click();const n1=await counts();await startDrop();
  // The app's own 'resize' signals must not switch the eyedropper off.
  await page.evaluate(()=>dispatchEvent(new Event('resize')));await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>window.skDropper.active()&&window.skDropper.ready()),true,'eyedropper survives a resize signal');
- await page.touchscreen.tap(im.x+im.width/2,im.y+im.height/2);assert.equal(await page.evaluate(()=>window.skDropper.active()),false,'the touch on the photo was taken by the eyedropper');
+ const diag=await page.evaluate(({x,y})=>{const e=document.elementFromPoint(x,y);return JSON.stringify({hit:e&&(e.tagName+'#'+e.id),note:window.skDropper.note(),cover:document.getElementById('sk-dropper').getBoundingClientRect().toJSON(),errors:0})},{x:im.x+im.width/2,y:im.y+im.height/2});
+ await page.touchscreen.tap(im.x+im.width/2,im.y+im.height/2);assert.equal(await page.evaluate(()=>window.skDropper.active()),false,'the touch on the photo was taken by the eyedropper '+diag+' im='+JSON.stringify(im)+' note='+await page.evaluate(()=>window.skDropper.note())+' errs='+errors.join('|'));
  assert(near(await color(),'#1496a0',2),'picked the photo colour: '+await color());assert.deepEqual(await counts(),n1,'the photo was not moved or selected away');
  // A shape: its colour can be picked.
  await page.evaluate(()=>document.getElementById('clearobjects').click());await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);
