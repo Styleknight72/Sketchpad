@@ -1,6 +1,6 @@
 # StyleKnight SketchPad — Handoff
 
-_Last updated: December 17, 2026 · Live build: **100**_
+_Last updated: December 17, 2026 · Live build: **101**_
 
 **Live app (the one and only Home Screen address):** https://styleknight72.github.io/Sketchpad/
 **Repo:** `Styleknight72/Sketchpad` · default branch `main` · served by GitHub Pages from the root of `main`.
@@ -56,19 +56,20 @@ All tests are in `tests/`:
 | `adaptive-dock-regression.cjs` | Toolbar (dock) slot math and presets |
 | `adaptive-dock-browser.cjs` | Chromium + WebKit: portrait/landscape/tablet toolbar sizing, persistence, drawing, Undo/Redo, Refresh, reload |
 | `toolbar-tidy-browser.cjs` | Chromium + WebKit: measured toolbar gaps, centred colour dot, Undo/Redo size and touch area, Eraser bar, own colour per tool, at 8 screen sizes |
+| `color-tools-browser.cjs` | Chromium + WebKit: any-colour picker (touch, drag, typed code, Cancel), movable popup and picker, eyedropper on ink/photo/sticker/zoomed view, colour box editing |
 | `performance-stability-browser.cjs` | Chromium + WebKit: about 45 checks covering every feature from Builds 68–99 (photos, ink cache, windows, handles, stickers, zoom, quick bar, install card, lines, snapping, splitting, curves, line Transform, coloring, Fill, colour button) |
 
 Run them locally:
 ```
 npm install --no-save playwright && npx playwright install chromium webkit
 node tests/stability-regression.cjs && node tests/adaptive-dock-regression.cjs
-node tests/adaptive-dock-browser.cjs && node tests/performance-stability-browser.cjs && node tests/toolbar-tidy-browser.cjs
+node tests/adaptive-dock-browser.cjs && node tests/performance-stability-browser.cjs && node tests/toolbar-tidy-browser.cjs && node tests/color-tools-browser.cjs
 ```
-CI runs the same five on every push to an `experiment/**` branch (`.github/workflows/experimental-browser-regression.yml`).
+CI runs the same six on every push to an `experiment/**` branch (`.github/workflows/experimental-browser-regression.yml`).
 
 Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves`, `skCurveCtrl`, `skLineJoints`, `skLineTool`,
 `skSplitLines`, `skSetZoom`, `skView`, `skMakeEditable`, `skSmoothJoin`, `skPalette`, `skUseColor`, `skSharedColor`,
-`skStayInside`, `skFillAt`, `skShowInstallGuide`, `skToolbarBalance`.
+`skStayInside`, `skFillAt`, `skShowInstallGuide`, `skToolbarBalance`, `skShade`, `skDropper`, `skColorPop`.
 
 ## 4. Code map (inside `index.html`)
 
@@ -87,6 +88,7 @@ Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves
   Do not extend the Undo/Redo touch area downward: browsers retarget a tap on the separator to the nearest button (the dock test catches it).
   There is a toolbar colour button (`#sk-color-chip`) with a popup,
   and the Colors window (64 editable swatches).
+- **Never rely on a hidden `<input type=color>` and `.click()`** to open the phone's colour picker: it did not open on Steve's iPhone. Use `window.skShade.open(color,{done,cancel})`.
 - **Later scripts** (near the end of the file): pinch zoom, install card, Fill/Stay-inside, colour button, then the brand theme `<style>`.
 - **Saved settings (localStorage):** `sk-current-tools-v1`, `sk-current-tools-recency-v1`, `sk-current-tool-last-v1`,
   `sk-drawing-preferences-v1`, `sk-palette-v1`, `sk-recent-colors-v1`, `sk-shared-color-v1`, `sk-stay-inside-v1`, `sk-line-split-v1`,
@@ -116,6 +118,7 @@ Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves
 | 98 | Fill tool (closes small gaps; refill replaces) and Stay inside the lines |
 | 99 | One shared colour for all tools; colour button on the toolbar; tighter portrait toolbar spacing so 5 tool slots remain |
 | 100 | Toolbar tidy: Undo/Redo the same size as the other buttons (toolbar is 16 pt shorter), even spacing with the colour dot centred in portrait, no colour bar on the Eraser; **each tool keeps its own colour by default** (shared colour is now the option, key `sk-shared-color-v2`) |
+| 101 | SketchPad's own any-colour picker (`#sk-shade`, `window.skShade`) replaces the hidden system colour inputs, which did not open on Steve's iPhone; colour popup has a title bar and can be dragged (`sk-color-pop-pos-v1`); **Eyedropper** in the colour popup picks the visible colour from ink, shapes, stickers and photos (`window.skDropper`) |
 
 ## 6. Known limits (intended, told to Steve)
 
