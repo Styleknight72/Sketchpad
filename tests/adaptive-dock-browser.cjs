@@ -51,7 +51,7 @@ async function run(engine,url){
   const defaults=['Pencil','Ballpoint','Eraser','Primitives','Layers','Equipment','Transform','Text','Smart Connect'];
   await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===5);
   assert.deepEqual(await names(),defaults.slice(0,5));
-  const checkBounds=async()=>{const overflow=await dock.evaluate(d=>{const r=d.getBoundingClientRect();return [...d.querySelectorAll('button')].some(b=>{const t=b.getBoundingClientRect();return t.right>r.right+1||t.left<r.left-1})});assert.equal(overflow,false)};
+  const checkBounds=async()=>{const overflow=await dock.evaluate(d=>{const r=d.getBoundingClientRect();const bad=[...d.querySelectorAll('button')].some(b=>{const t=b.getBoundingClientRect();return t.right>r.right+1||t.left<r.left-1});return bad?JSON.stringify({dock:[r.left,r.right,d.clientWidth,d.getAttribute('aria-label')],btns:[...d.querySelectorAll('button')].map(b=>{const t=b.getBoundingClientRect();return [Math.round(t.left),Math.round(t.right)]}),bar:[...document.querySelector('.sk-master-toolbar').children].map(e=>(e.id||e.className||e.tagName)+':'+Math.round(e.getBoundingClientRect().width))}):false});assert.equal(overflow,false,'dock overflow '+overflow)};
   await checkBounds();
   await page.setViewportSize({width:932,height:430});await page.waitForFunction(()=>document.querySelectorAll('#sk-current-tools button').length===9);assert.deepEqual(await names(),defaults);await checkBounds();
   await dock.locator('[data-tool-name="Pencil"]').click();await page.waitForFunction(()=>document.querySelector('[data-tool-name="Pencil"]').dataset.lastUsed==='true');assert.deepEqual(await highlight(),['Pencil']);
