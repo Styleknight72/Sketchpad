@@ -1307,7 +1307,8 @@ cover.addEventListener('pointerup',e=>{if(e.pointerId!==dropId)return;show(e);co
 cover.addEventListener('pointercancel',e=>{if(e.pointerId===dropId){dropId=null;dropColor=null;loupe.hidden=true}});
 for(const t of ['touchstart','touchmove','touchend'])cover.addEventListener(t,e=>{if(e.cancelable)e.preventDefault()},{passive:false});
 barEl.querySelector('button').onclick=stopDrop;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!cover.hidden)stopDrop()});
-addEventListener('resize',()=>{if(!cover.hidden)stopDrop()});
+/* The app sends itself 'resize' while it settles (fonts, photos, rotation). The eyedropper stays on and takes a fresh picture. */
+addEventListener('resize',()=>{if(cover.hidden)return;layout();const token=++dropToken;snapshot().then(s=>{if(token===dropToken&&!cover.hidden)shot=s})});
 window.skDropper={start:startDrop,stop:stopDrop,active:()=>!cover.hidden,ready:()=>!!shot,colorAt:async(x,y)=>{const keep=shot;shot=await snapshot();const c=sample({clientX:x,clientY:y});shot=keep;return c}};
 })();
 </script>
