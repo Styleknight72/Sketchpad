@@ -1,0 +1,134 @@
+# StyleKnight SketchPad — Handoff
+
+_Last updated: December 17, 2026 · Live build: **99**_
+
+**Live app (the one and only Home Screen address):** https://styleknight72.github.io/Sketchpad/
+**Repo:** `Styleknight72/Sketchpad` · default branch `main` · served by GitHub Pages from the root of `main`.
+
+SketchPad is a single-file drawing app (PWA): `index.html` (all HTML, CSS and JavaScript), `sw.js` (offline cache),
+`manifest.webmanifest`, and icons. No build step, no dependencies.
+
+---
+
+## 1. How Steve works (read first)
+
+- Steve is the owner. He is **not a coder** and does not want to do checks himself. **Checking is our job**: test everything
+  ourselves and ask him only for things we truly can't do (for example, a real iPhone install).
+- He dictates by voice, so some words get garbled ("SketchUp" meant SketchPad). Say what you guessed.
+- Be plain and honest. Say when something falls short and fix it. No hooks or nudges at the end of replies.
+- He keeps **one Home Screen icon**, made from the root address above. He updates it with the in-app **Refresh** button,
+  which updates the app and restores his drawing.
+- **No autosave.** He said: "If I want something, I'll save it."
+- He gave **standing permission to merge** release PRs. If an automated safety check blocks a production merge, ask him for a plain yes.
+- Original art only. A Hello Kitty sticker pack was **declined** (Sanrio's art). The Stickers pack is original StyleKnight art.
+
+## 2. Release procedure (every build)
+
+1. Branch: `git checkout -B experiment/vNN-short-name origin/main` (bring `tests/` and `.github/` along if missing).
+2. Make the change in `index.html`.
+3. **Bump the version in two places, and they must match:**
+   - `<meta name="sketchpad-build" content="NN">` in `index.html`
+   - `const BUILD=NN,` in `sw.js`
+4. Add or extend a regression test in `tests/` for the new behaviour (measured numbers, not eyeballing).
+5. Run every suite locally (Section 4). Also look at screenshots in both WebKit (iPhone engine) and Chromium.
+6. Commit with the neutral identity (a privacy plugin blocks the account email):
+   `git -c user.name="SketchPad Build" -c user.email="sketchpad-build@users.noreply.github.com" commit -m "..."`
+   then push with `git -c push.negotiate=true push`.
+7. Wait for the GitHub Actions run **"Experimental browser regression"** on the experiment branch to pass.
+8. **Back up production first:** `git push origin origin/main:refs/heads/backup/production-build-<current>`
+9. Create `release/production-build-NN` from `origin/main`, then copy in `index.html` and `sw.js` (plus any new asset files)
+   from the experiment branch. Commit, push, open a PR to `main`, and merge it.
+   - If the merge API answers **405 "Base branch was modified"** right after the PR is opened, nothing changed.
+     Wait about 10 seconds and merge again.
+10. About 90 seconds later, confirm the live `index.html` and `sw.js` are **byte-identical** to the release files.
+    Then run the upgrade test (previous build → new build in WebKit). It must show "SketchPad updated to vNN. Your drawing was restored."
+11. Tell Steve: **"NN is live"**, then what changed and how to use it, in plain words.
+
+Backups exist for builds 63 and 77–98 (`backup/production-build-NN`). Old `preview/build-NN/` folders are from Builds 65–78 and no longer used.
+
+## 3. Tests
+
+All tests are in `tests/`:
+
+| File | What it covers |
+|---|---|
+| `stability-regression.cjs` | 30 static checks, including that the meta build matches `sw.js` BUILD |
+| `adaptive-dock-regression.cjs` | Toolbar (dock) slot math and presets |
+| `adaptive-dock-browser.cjs` | Chromium + WebKit: portrait/landscape/tablet toolbar sizing, persistence, drawing, Undo/Redo, Refresh, reload |
+| `performance-stability-browser.cjs` | Chromium + WebKit: about 45 checks covering every feature from Builds 68–99 (photos, ink cache, windows, handles, stickers, zoom, quick bar, install card, lines, snapping, splitting, curves, line Transform, coloring, Fill, colour button) |
+
+Run them locally:
+```
+npm install --no-save playwright && npx playwright install chromium webkit
+node tests/stability-regression.cjs && node tests/adaptive-dock-regression.cjs
+node tests/adaptive-dock-browser.cjs && node tests/performance-stability-browser.cjs
+```
+CI runs the same four on every push to an `experiment/**` branch (`.github/workflows/experimental-browser-regression.yml`).
+
+Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves`, `skCurveCtrl`, `skLineJoints`, `skLineTool`,
+`skSplitLines`, `skSetZoom`, `skView`, `skMakeEditable`, `skSmoothJoin`, `skPalette`, `skUseColor`, `skSharedColor`,
+`skStayInside`, `skFillAt`, `skShowInstallGuide`.
+
+## 4. Code map (inside `index.html`)
+
+- **First script (globals):** `strokes`, `paint(s,ctx)`, ink `render()` with an incremental ink cache, `current`, `pointer`, `erase`,
+  `drawTool`, `point(e)`, `resize()`. Ink resolution is boosted while zoomed (`skQuality`, capped at 8 MP).
+- **Main IIFE:** `items` (objects), `select()`, `setmode('draw'|'object')`, `art(o)`, `group(name)` windows, the Tools menu, and the dock.
+- **Item kinds:** 0 aquarium · 1 bucket · 2 air pump · 4 PVC pipe · 5 elbow · 6 tee · 7 valve · 8 sponge filter · 9 water pump · 10 photo ·
+  11 text · 12/13 manifolds · 14 bucket cutaway · 15 Smart Water · 16 primitive · 17 media bucket · 18 PVC reducer · 19 sticker.
+  Hoses have `kind===undefined`. Items are boxes: `x,y` is the centre, `w,h` the size, `a` the rotation in degrees.
+- **Lines, arrows and curves** are kind 16 with `shape:'line'|'arrow'`. The straight ends sit at ±0.46·w along the item's axis.
+  A curve stores `bend:{c1:[u,v],c2:[u,v]}` (u = 0–1 along the line, v = pixels to the side). Helpers: `lineEnds`, `curveCtrl`,
+  `setCurve`, `splitLineAt`, `polyCross`, `endSnap`, `onLineSnap`. Options: `outline`, `outlineWidth`, `dash`, `startHead`.
+- **Fill:** a stroke with `tool:'fill'` and `fill:{W,H,r}`, rows of spans on a 2× grid, drawn with `destination-over` so it sits under the lines.
+  "Stay inside the lines" adds `clip` (same format) to a stroke.
+- **Colour:** one shared ink colour by default (`sk-shared-color-v1`). There is a toolbar colour button (`#sk-color-chip`) with a popup,
+  and the Colors window (64 editable swatches).
+- **Later scripts** (near the end of the file): pinch zoom, install card, Fill/Stay-inside, colour button, then the brand theme `<style>`.
+- **Saved settings (localStorage):** `sk-current-tools-v1`, `sk-current-tools-recency-v1`, `sk-current-tool-last-v1`,
+  `sk-drawing-preferences-v1`, `sk-palette-v1`, `sk-recent-colors-v1`, `sk-shared-color-v1`, `sk-stay-inside-v1`, `sk-line-split-v1`,
+  `sk-tools-menu-pos-v1`, `sk-install-dismissed-v1`, `sk-portrait-inset-v1`, `sk-flight-v1`. Refresh checkpoints use `sk-refresh-recovery-v1:`.
+
+## 5. What each recent build did
+
+| Build | Change |
+|---|---|
+| 77–78 | Stable base; restore message waits until after paint |
+| 79 | Edge to edge (portrait keeps the top; landscape about 1/8 in margin) |
+| 80–81 | PVC reducer in Equipment; Transform/Layers switch to object mode |
+| 82–84 | Layer thumbnails; Windows-style selection handles that scale with the item |
+| 85 | Original Stickers pack (Tools → Create → Stickers) |
+| 86 | Navy/silver StyleKnight theme matching the app icon |
+| 87 | Tools menu can be dragged by its title bar (double-tap to reset) |
+| 88 | Pinch to zoom 100–500% with a Reset pill |
+| 89 | Quick action bar on a selected item: Copy, Delete, Flip, Front, Lock (+ Points from 95) |
+| 90 | Install guide card for people opening the link in a browser; StyleKnight icons in the manifest |
+| 91 | Line and Arrow tools (45° snap); Tools menu always opens at the top |
+| 92 | Line ends snap together; end handles follow the finger |
+| 93 | A new line splits the lines it crosses or ends on (switch in the Drawing window) |
+| 94 | Join dots (filled = join, ring = free end) and a split pulse |
+| 95 | Curves: Curve tool, bend and control handles, curve splitting; connection points and **Points** on primitives |
+| 96 | Line-aware Transform: colour, thickness, length, bend, Even out, Smooth join, dashes, arrowheads, Reverse |
+| 97 | Crayon, Colored pencil, Colors window (64 editable swatches + recent) |
+| 98 | Fill tool (closes small gaps; refill replaces) and Stay inside the lines |
+| 99 | One shared colour for all tools; colour button on the toolbar; tighter portrait toolbar spacing so 5 tool slots remain |
+
+## 6. Known limits (intended, told to Steve)
+
+- Fill: photos are not outlines; a primitive with a fill colour counts as solid; crayon/pencil/highlighter/fill marks are colouring, not outlines.
+- Freehand pen ink cannot be split or bent. Only Line/Arrow/Curve items can.
+- **Points** on a shape drops its fill (lines have no fill); outline colour and thickness are kept.
+- On narrow phones (375–390 pt wide) the toolbar shows 4 tool slots; Steve's phone (430) shows 5.
+- Apple does not allow one-tap install of a website; the install card shows the steps. A real App Store app would need an Apple Developer account.
+
+## 7. Recommended next steps
+
+1. **Cleanup/stabilization build (recommended next, before new features):**
+   - The Tools menu has 13+ drawing instruments. Group them (Pens · Coloring · Lines) or make the menu more compact.
+   - Add a built-in **"How to"** page: Points, Smooth join, Stay inside the lines and Fill are not discoverable for new users.
+   - Stress test a busy drawing (many fills, curves and items) for speed on iPhone.
+2. Labels and measurements on parts (a tag that moves with the part).
+3. Select several items at once (box select; move, copy and delete together).
+4. Grid on/off with alignment guides.
+5. Share to Photos/Messages and PDF export.
+6. Optional: a private "My stickers" import (Steve's own images, kept on his phone only).
