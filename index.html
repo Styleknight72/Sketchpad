@@ -1342,10 +1342,9 @@ function fine(s){const P=s.points,n=P.length,F=new Float64Array(n);let sxs=new F
  return {fx,fy,ff,seg,n}}
 /* Adds a four-sided piece to the path, always wound the same way, so overlapping pieces join up and never cut holes. */
 function quad(x,ax,ay,bx,by,cx,cy,dx,dy){if((bx-ax)*(cy-ay)-(by-ay)*(cx-ax)+(dx-cx)*(ay-cy)-(dy-cy)*(ax-cx)<0){x.moveTo(ax,ay);x.lineTo(dx,dy);x.lineTo(cx,cy);x.lineTo(bx,by)}else{x.moveTo(ax,ay);x.lineTo(bx,by);x.lineTo(cx,cy);x.lineTo(dx,dy)}x.closePath()}
-const BATCH=24,SLANT=-.7,ease=t=>t>=1?1:t<=0?0:t*t*(3-2*t);
-/* A stroke is turned into a row of "stamps". draw(x,from,to) paints stamps from..to-1, each joined to the one before it,
-   in fixed groups of BATCH (from must be a multiple of BATCH), so a stroke painted in parts gives the same pixels as
-   one painted in one go. settled is how many stamps at the start can no longer change if the finger keeps moving. */
+const BATCH=24,DIRECT=96,SLANT=-.7,ease=t=>t>=1?1:t<=0?0:t*t*(3-2*t);
+/* A stroke is turned into a row of "stamps". trace(x,from,to) adds stamps from..to-1 to the path, each joined to the one
+   before it. settled is how many stamps at the start can no longer change if the finger keeps moving. */
 function roundStamps(s){const {fx,fy,ff,seg,n}=fine(s),m=fx.length,L=new Float64Array(m);for(let i=1;i<m;i++)L[i]=L[i-1]+Math.hypot(fx[i]-fx[i-1],fy[i]-fy[i-1]);
  const T=L[m-1],Lin=Math.min(s.size*1.6,T*.3),Lout=Math.min(s.size*3,T*.45),firm=T>=s.size*7;
  const rad=i=>Math.max(.15,s.size*ff[i]*(Lin>0?.35+.65*ease(L[i]/Lin):1)*(Lout>0?.1+.9*ease((T-L[i])/Lout):1)/2);
@@ -1354,16 +1353,27 @@ function roundStamps(s){const {fx,fy,ff,seg,n}=fine(s),m=fx.length,L=new Float64
   if(open){if(firm&&seg[i]<=n-12&&L[i]<=T-Lout)settled=X.length+1;else open=false}
   X.push(fx[i]);Y.push(fy[i]);R.push(r)}
  if(settled&&!(firm&&n>=13))settled=0;
- return {count:X.length,settled,X,Y,R,draw(x,from,to){for(let b=from;b<to;b+=BATCH){x.beginPath();
-   for(let i=b,e=Math.min(to,b+BATCH);i<e;i++){if(i){const dx=X[i]-X[i-1],dy=Y[i]-Y[i-1],d=Math.hypot(dx,dy);if(d>.01){const ux=-dy/d,uy=dx/d,a=R[i-1],b2=R[i];quad(x,X[i-1]+ux*a,Y[i-1]+uy*a,X[i]+ux*b2,Y[i]+uy*b2,X[i]-ux*b2,Y[i]-uy*b2,X[i-1]-ux*a,Y[i-1]-uy*a)}}
-    x.moveTo(X[i]+R[i],Y[i]);x.arc(X[i],Y[i],R[i],0,Math.PI*2)}
-   x.fill('nonzero')}}}}
-function flatStamps(s){const {fx,fy,seg,n}=fine(s),m=fx.length,nx=Math.cos(SLANT)*s.size/2,ny=Math.sin(SLANT)*s.size/2,step=Math.max(.75,s.size*.05),X=[fx[0]],Y=[fy[0]],R=[];let settled=0,open=true;
+ return shape({count:X.length,settled,X,Y,R,trace(x,from,to){
+   for(let i=from;i<to;i++){if(i){const dx=X[i]-X[i-1],dy=Y[i]-Y[i-1],d=Math.hypot(dx,dy);if(d>.01){const ux=-dy/d,uy=dx/d,a=R[i-1],b2=R[i];quad(x,X[i-1]+ux*a,Y[i-1]+uy*a,X[i]+ux*b2,Y[i]+uy*b2,X[i]-ux*b2,Y[i]-uy*b2,X[i-1]-ux*a,Y[i-1]-uy*a)}}
+    x.moveTo(X[i]+R[i],Y[i]);x.arc(X[i],Y[i],R[i],0,Math.PI*2)}}})}
+/* The flat brush is a thin bar (as long as the brush size, a fifth as thick) held at a fixed slant. Dragging the bar from one
+   step to the next sweeps out a six-sided piece; the pieces are all wound the same way, so the whole stroke is one shape. */
+function flatStamps(s){const {fx,fy,seg,n}=fine(s),m=fx.length,cs=Math.cos(SLANT),sn=Math.sin(SLANT),hl=s.size/2,ht=Math.max(.3,s.size*.1),step=Math.max(.75,s.size*.05),X=[fx[0]],Y=[fy[0]],R=[];let settled=0,open=true;
  for(let i=1;i<m;i++){const k=X.length-1;if(i<m-1&&Math.hypot(fx[i]-X[k],fy[i]-Y[k])<step)continue;if(open){if(seg[i]<=n-6)settled=X.length+1;else open=false}X.push(fx[i]);Y.push(fy[i])}
- for(let i=0;i<X.length;i++)R.push(s.size*.6);
- return {count:X.length,settled,X,Y,R,draw(x,from,to){x.lineWidth=Math.max(.6,s.size*.2);x.lineCap='round';x.lineJoin='round';x.beginPath();
-   if(X.length===1){if(from<1&&to>0){x.moveTo(X[0]-nx,Y[0]-ny);x.lineTo(X[0]+nx,Y[0]+ny);x.stroke()}return}
-   for(let b=from;b<to;b+=BATCH){x.beginPath();for(let i=Math.max(1,b),e=Math.min(to,b+BATCH);i<e;i++)quad(x,X[i-1]+nx,Y[i-1]+ny,X[i]+nx,Y[i]+ny,X[i]-nx,Y[i]-ny,X[i-1]-nx,Y[i-1]-ny);x.fill('nonzero');x.stroke()}}}}
+ for(let i=0;i<X.length;i++)R.push(hl+ht);
+ /* the bar's four corners, in clockwise order on screen, and each side's outward direction */
+ const cx=[cs*hl-sn*ht,cs*hl+sn*ht,-cs*hl+sn*ht,-cs*hl-sn*ht],cy=[sn*hl+cs*ht,sn*hl-cs*ht,-sn*hl-cs*ht,-sn*hl+cs*ht],ex=[cs,-sn,-cs,sn],ey=[sn,-cs,-sn,cs];
+ const bar=(x,px,py)=>{x.moveTo(px+cx[0],py+cy[0]);for(let k=1;k<4;k++)x.lineTo(px+cx[k],py+cy[k]);x.closePath()};
+ return shape({count:X.length,settled,X,Y,R,trace(x,from,to){if(X.length===1){if(from<1&&to>0)bar(x,X[0],Y[0]);return}
+   for(let i=Math.max(1,from);i<to;i++){const ax=X[i-1],ay=Y[i-1],bx=X[i],by=Y[i],dx=bx-ax,dy=by-ay;let first=true;
+    /* side k runs from corner k to corner k+1; a side facing the way the bar moves travels with the far end (b), the others stay at the near end (a) */
+    for(let k=0;k<4;k++){const prev=ex[(k+3)%4]*dx+ey[(k+3)%4]*dy>0,next=ex[k]*dx+ey[k]*dy>0;
+     const put=(ox,oy)=>{if(first){x.moveTo(ox+cx[k],oy+cy[k]);first=false}else x.lineTo(ox+cx[k],oy+cy[k])};
+     if(prev&&next)put(bx,by);else if(!prev&&!next)put(ax,ay);else if(!prev&&next){put(ax,ay);put(bx,by)}else{put(bx,by);put(ax,ay)}}
+    x.closePath()}}})}
+/* draw(x,from,to) fills stamps from..to-1 in fixed groups of BATCH (from must be a multiple of BATCH), so a stroke painted
+   in parts gives the same pixels as one painted in one go. */
+function shape(st){st.draw=(x,from,to)=>{for(let b=from;b<to;b+=BATCH){x.beginPath();st.trace(x,b,Math.min(to,b+BATCH));x.fill('nonzero')}};return st}
 const stamps={brush:roundStamps,flatbrush:flatStamps};
 
 /* ---- one even coat per stroke: paint it solid on a spare sheet the size of the stroke, then lay that down see-through ---- */
@@ -1379,8 +1389,11 @@ const basePaint=paint;
 paint=function(s,ctx=c.getContext('2d')){if(!s||s.erase||!isPaint(s.tool))return basePaint(s,ctx);if(!s.points?.length||!Number.isFinite(s.size)||s.size<=0)return;
  const a=Number.isFinite(s.alpha)?clamp(s.alpha,.02,1):1,st=stamps[s.tool](s),m=ctx.getTransform(),cv=ctx.canvas;
  ctx.save();if(s.clip)ctx.clip(runPath(s.clip));ctx.globalCompositeOperation='source-over';ctx.strokeStyle=s.color;ctx.fillStyle=s.color;ctx.imageSmoothingEnabled=false;
+ /* A short stroke is one shape, filled once at the stroke's opacity: an even coat with no spare sheet needed. This is
+    what keeps Undo quick on a painting made of hundreds of strokes. */
+ if(st.count<=DIRECT){ctx.globalAlpha=a;ctx.beginPath();st.trace(ctx,0,st.count);ctx.fill('nonzero');ctx.restore();return}
  if(s===current&&cv===c){
-  /* The stroke under the finger. The part that can no longer change is kept on its own sheet and only added to;
+  /* A long stroke under the finger. The part that can no longer change is kept on its own sheet and only added to;
      each frame paints just the short moving end. A long stroke therefore costs the same per frame as a short one. */
   const key=cv.width+'x'+cv.height+':'+m.a+','+m.d+','+m.e+','+m.f+':'+w+'x'+h+':'+s.color+':'+s.size;
   const firm=Math.floor(st.settled/BATCH)*BATCH;

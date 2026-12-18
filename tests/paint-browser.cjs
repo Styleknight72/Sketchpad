@@ -65,7 +65,7 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  await wipe();const SL=-.7,cx=Math.cos(SL),sy=Math.sin(SL);
  await lay('flatbrush','#d9483b',30,1,line(215-120*cx,400-120*sy,215+120*cx,400+120*sy,60));const thin=await thick(215,400,-sy,cx);
  await wipe();await lay('flatbrush','#d9483b',30,1,line(215+100*sy,400-100*cx,215-100*sy,400+100*cx,60));const broad=await thick(215,400,cx,sy);
- assert(thin>=5&&thin<=8,'along the slant the stroke is thin: '+thin);assert(broad>=34&&broad<=38,'across the slant it is broad: '+broad);
+ assert(thin>=5&&thin<=7.5,'along the slant the stroke is thin (a fifth of the brush): '+thin);assert(broad>=29&&broad<=32,'across the slant it is as broad as the brush: '+broad);
  await wipe();await pick('Flat brush');await draw(line(60,400,360,400),6);s=await page.evaluate(()=>{const s=strokes[strokes.length-1];return [s.tool,s.size,s.alpha]});assert.deepEqual(s,['flatbrush',30,undefined],'a Flat brush stroke at Size 10 is 30 wide');
  assert.deepEqual(await px(210,400),[217,72,59,255],'solid paint');const flatH=await thick(210,400,0,1);assert(flatH>=22&&flatH<=27,'a level stroke is part-way between thin and broad: '+flatH);
 
