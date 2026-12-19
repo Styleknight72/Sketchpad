@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="sketchpad-build" content="102"><!-- Release: increment sketchpad-build and SW cache name together. --><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><title>StyleKnight SketchPad</title><style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:auto;background:white;color:#222;font:16px system-ui;user-select:none;-webkit-user-select:none}body{position:relative;display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}/* Portrait top clearance is the phone's real status-bar inset. After a rotation iOS can report it as 0, so the inset measured at startup (or the last one saved) is the floor. */html{--sk-top-clearance:env(safe-area-inset-top,0px)}@media(orientation:portrait){html.sk-ios-standalone.sk-rotated{--sk-top-clearance:max(var(--sk-portrait-inset,0px),env(safe-area-inset-top,0px))}html.sk-ios-standalone body{padding-top:var(--sk-top-clearance)}}header{display:flex;flex-wrap:wrap;gap:5px;padding:6px;background:#eee;border-bottom:1px solid #aaa;align-items:center}button{font:inherit;background:white;border:1px solid #aaa;border-radius:5px;padding:8px;color:#222}button[aria-pressed=true]{background:#222;color:white}canvas{flex:1;min-height:0;width:100%;display:block;touch-action:none}input[type=range]{width:80px;touch-action:pan-x}/* Opaque full-width fixed top edge in the toolbar's own top colour, so the iOS status-bar blur blends dark into dark instead of hazing the toolbar. */#sk-status-edge{display:none;pointer-events:none}@media(orientation:portrait){html.sk-ios-standalone #sk-status-edge{display:block;position:fixed;top:0;left:0;right:0;height:max(1px,var(--sk-top-clearance));background-color:#343d45;z-index:39998}}</style><script>
+<!doctype html><html><head><meta charset="utf-8"><meta name="sketchpad-build" content="103"><!-- Release: increment sketchpad-build and SW cache name together. --><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><title>StyleKnight SketchPad</title><style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:auto;background:white;color:#222;font:16px system-ui;user-select:none;-webkit-user-select:none}body{position:relative;display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}/* Portrait top clearance is the phone's real status-bar inset. After a rotation iOS can report it as 0, so the inset measured at startup (or the last one saved) is the floor. */html{--sk-top-clearance:env(safe-area-inset-top,0px)}@media(orientation:portrait){html.sk-ios-standalone.sk-rotated{--sk-top-clearance:max(var(--sk-portrait-inset,0px),env(safe-area-inset-top,0px))}html.sk-ios-standalone body{padding-top:var(--sk-top-clearance)}}header{display:flex;flex-wrap:wrap;gap:5px;padding:6px;background:#eee;border-bottom:1px solid #aaa;align-items:center}button{font:inherit;background:white;border:1px solid #aaa;border-radius:5px;padding:8px;color:#222}button[aria-pressed=true]{background:#222;color:white}canvas{flex:1;min-height:0;width:100%;display:block;touch-action:none}input[type=range]{width:80px;touch-action:pan-x}/* Opaque full-width fixed top edge in the toolbar's own top colour, so the iOS status-bar blur blends dark into dark instead of hazing the toolbar. */#sk-status-edge{display:none;pointer-events:none}@media(orientation:portrait){html.sk-ios-standalone #sk-status-edge{display:block;position:fixed;top:0;left:0;right:0;height:max(1px,var(--sk-top-clearance));background-color:#343d45;z-index:39998}}</style><script>
 /* Flight recorder: keeps the last input events and errors in storage, so after a problem and a reopen the About screen can show what happened just before it. */
 (()=>{const KEY='sk-flight-v1',t0=Date.now(),log=[];let prev=null;try{prev=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 const short=el=>{if(!el||!el.closest)return '-';const b=el.closest('button,[role=button],input,select,canvas,svg,.skpanel');const n=b||el;return (n.getAttribute&&(n.getAttribute('aria-label')||n.id)||n.className||n.tagName||'-').toString().split(' ').slice(0,2).join(' ').slice(0,18)};
@@ -1319,10 +1319,16 @@ window.skDropper={note:()=>dropNote,notes:()=>dropNotes.slice(),start:startDrop,
    Paint opacity (5-100%): a whole stroke is laid down as one even coat (it does not darken where it crosses itself),
    and separate strokes build up over each other, like paint. Each brush keeps its own opacity.
    Every paint stroke is kept as plain data (tool, colour, size, opacity, points), so Undo, Redo, the Eraser,
-   Stay inside the lines, Refresh and saved projects treat it exactly like any other stroke. */
+   Stay inside the lines, Refresh and saved projects treat it exactly like any other stroke.
+   Build 103: brushes look and handle like brushes. Each brush has its own Size (a brush is far wider than a pen, so it no
+   longer shares the pens' size), and a Dry brush setting: the stroke is laid down as separate hairs that run short of paint
+   as the stroke goes on, leaving streaks. Brush settings (Size, Paint opacity, Dry brush, with a sample stroke) appear in
+   the Colors box, the Drawing window and the Transform window whenever a brush is in hand. */
 (()=>{const PAINT=new Set(['brush','flatbrush']),isPaint=t=>PAINT.has(t),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const KEY='sk-paint-opacity-v1',opacity={brush:100,flatbrush:100};
-try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&typeof v==='object')for(const k of PAINT)if(Number.isFinite(v[k]))opacity[k]=clamp(Math.round(v[k]),5,100)}catch(_){}
+const KEY='sk-paint-settings-v1',OLD='sk-paint-opacity-v1',set={brush:{size:14,opacity:100,dry:25},flatbrush:{size:12,opacity:100,dry:35}};let penSize=null;
+try{const o=JSON.parse(localStorage.getItem(OLD)||'null');if(o&&typeof o==='object')for(const k of PAINT)if(Number.isFinite(o[k]))set[k].opacity=clamp(Math.round(o[k]),5,100)}catch(_){}
+try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&typeof v==='object'){for(const k of PAINT){const q=v[k];if(!q||typeof q!=='object')continue;if(Number.isFinite(q.size))set[k].size=clamp(Math.round(q.size),1,40);if(Number.isFinite(q.opacity))set[k].opacity=clamp(Math.round(q.opacity),5,100);if(Number.isFinite(q.dry))set[k].dry=clamp(Math.round(q.dry),0,100)}if(Number.isFinite(v.penSize))penSize=clamp(Math.round(v.penSize),1,40)}}catch(_){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify({...set,penSize}))}catch(_){}};
 const toolInHand=()=>erase?null:(isPaint(drawTool)?drawTool:null);
 
 /* ---- how each brush lays its paint (solid colour; opacity is applied afterwards, to the whole stroke at once) ---- */
@@ -1343,34 +1349,69 @@ function fine(s){const P=s.points,n=P.length,F=new Float64Array(n);let sxs=new F
 /* Adds a four-sided piece to the path, always wound the same way, so overlapping pieces join up and never cut holes. */
 function quad(x,ax,ay,bx,by,cx,cy,dx,dy){if((bx-ax)*(cy-ay)-(by-ay)*(cx-ax)+(dx-cx)*(ay-cy)-(dy-cy)*(ax-cx)<0){x.moveTo(ax,ay);x.lineTo(dx,dy);x.lineTo(cx,cy);x.lineTo(bx,by)}else{x.moveTo(ax,ay);x.lineTo(bx,by);x.lineTo(cx,cy);x.lineTo(dx,dy)}x.closePath()}
 const BATCH=24,DIRECT=96,SLANT=-.7,ease=t=>t>=1?1:t<=0?0:t*t*(3-2*t);
+/* One hair's unbroken run, as a single outline: out along one side, back along the other, wound the same way as quad(). */
+function ribbon(x,lx,ly,rx,ry){const n=lx.length;if(n<2)return;x.moveTo(lx[0],ly[0]);for(let i=1;i<n;i++)x.lineTo(lx[i],ly[i]);for(let i=n-1;i>=0;i--)x.lineTo(rx[i],ry[i]);x.closePath()}
+/* Dry brush. A stroke is split into hairs side by side. Each hair carries a "load" of paint: above 1 the hairs overlap and
+   the stroke is solid; below 1 gaps open between them. The load falls as the stroke goes on (the brush runs out), wobbles
+   along each hair, and falls sooner at the edges. It depends only on how far along the stroke a point is, never on how
+   long the stroke ends up, so paint already laid down stays put while the finger keeps moving. */
+function hairs(s,K){const p=s.points[0],seed0=(Math.floor(p[0]*7919)*31+Math.floor(p[1]*104729)*17+Math.round(s.size*10))>>>0,dry=clamp(s.dry||0,0,1),run=s.size*14,period=Math.max(10,s.size*1.1);
+ const hash=(j,q)=>{let v=(seed0^Math.imul(j+1,374761393)^Math.imul(q+7,668265263))>>>0;v=Math.imul(v^(v>>>13),1274126177)>>>0;return ((v^(v>>>16))>>>0)/4294967295};
+ return (j,L)=>{const u=L/(period*(.7+.6*hash(j,-3))),q=Math.floor(u),t=u-q,n=hash(j,q)+(hash(j,q+1)-hash(j,q))*ease(t),spent=L/(L+run),edge=Math.abs((2*j+1)/K-1);
+  return clamp(1.3-dry*1.6*(.6*spent+n*(.35+.75*spent)+.2*edge*spent),0,1.3)}}
 /* A stroke is turned into a row of "stamps". trace(x,from,to) adds stamps from..to-1 to the path, each joined to the one
    before it. settled is how many stamps at the start can no longer change if the finger keeps moving. */
 function roundStamps(s){const {fx,fy,ff,seg,n}=fine(s),m=fx.length,L=new Float64Array(m);for(let i=1;i<m;i++)L[i]=L[i-1]+Math.hypot(fx[i]-fx[i-1],fy[i]-fy[i-1]);
  const T=L[m-1],Lin=Math.min(s.size*1.6,T*.3),Lout=Math.min(s.size*3,T*.45),firm=T>=s.size*7;
  const rad=i=>Math.max(.15,s.size*ff[i]*(Lin>0?.35+.65*ease(L[i]/Lin):1)*(Lout>0?.1+.9*ease((T-L[i])/Lout):1)/2);
- const X=[fx[0]],Y=[fy[0]],R=[m===1?s.size*.4:rad(0)];let settled=0,open=true;
+ const X=[fx[0]],Y=[fy[0]],R=[m===1?s.size*.4:rad(0)],D=[0];let settled=0,open=true;
  for(let i=1;i<m;i++){const r=rad(i),k=X.length-1,d=Math.hypot(fx[i]-X[k],fy[i]-Y[k]);if(i<m-1&&d<Math.max(.75,Math.min(R[k],r)*.25))continue;
   if(open){if(firm&&seg[i]<=n-12&&L[i]<=T-Lout)settled=X.length+1;else open=false}
-  X.push(fx[i]);Y.push(fy[i]);R.push(r)}
+  X.push(fx[i]);Y.push(fy[i]);R.push(r);D.push(L[i])}
  if(settled&&!(firm&&n>=13))settled=0;
+ if(s.dry>0&&X.length>1){const N=X.length,K=clamp(Math.round(s.size/3),4,9),load=hairs(s,K),ux=new Float64Array(N),uy=new Float64Array(N);
+  for(let i=0;i<N;i++){const a=Math.max(0,i-1),b=Math.min(N-1,i+1),dx=X[b]-X[a],dy=Y[b]-Y[a],d=Math.hypot(dx,dy)||1;ux[i]=-dy/d;uy[i]=dx/d}
+  /* a stamp's direction looks one stamp ahead, so the last settled stamp is held back */
+  return shape({count:N,settled:Math.max(0,settled-1),X,Y,R,trace(x,from,to){const lx=[],ly=[],rx=[],ry=[];for(let j=0;j<K;j++){const o=(2*j+1)/K-1;let hp=0;
+    /* each group starts one step back inside the group before it, so groups overlap and no hairline shows where they meet */
+    for(let i=Math.max(0,from-2);i<to;i++){const hw=R[i]/K*load(j,D[i]),on=hw>=.06||hp>=.06;hp=hw;
+     if(on){const c0=o*R[i]*.96;lx.push(X[i]+ux[i]*(c0-hw));ly.push(Y[i]+uy[i]*(c0-hw));rx.push(X[i]+ux[i]*(c0+hw));ry.push(Y[i]+uy[i]*(c0+hw))}
+     if(!on||i===to-1){ribbon(x,lx,ly,rx,ry);lx.length=ly.length=rx.length=ry.length=0}}}}})}
  return shape({count:X.length,settled,X,Y,R,trace(x,from,to){
    for(let i=from;i<to;i++){if(i){const dx=X[i]-X[i-1],dy=Y[i]-Y[i-1],d=Math.hypot(dx,dy);if(d>.01){const ux=-dy/d,uy=dx/d,a=R[i-1],b2=R[i];quad(x,X[i-1]+ux*a,Y[i-1]+uy*a,X[i]+ux*b2,Y[i]+uy*b2,X[i]-ux*b2,Y[i]-uy*b2,X[i-1]-ux*a,Y[i-1]-uy*a)}}
     x.moveTo(X[i]+R[i],Y[i]);x.arc(X[i],Y[i],R[i],0,Math.PI*2)}}})}
 /* The flat brush is a thin bar (as long as the brush size, a fifth as thick) held at a fixed slant. Dragging the bar from one
    step to the next sweeps out a six-sided piece; the pieces are all wound the same way, so the whole stroke is one shape. */
-function flatStamps(s){const {fx,fy,seg,n}=fine(s),m=fx.length,cs=Math.cos(SLANT),sn=Math.sin(SLANT),hl=s.size/2,ht=Math.max(.3,s.size*.1),step=Math.max(.75,s.size*.05),X=[fx[0]],Y=[fy[0]],R=[];let settled=0,open=true;
- for(let i=1;i<m;i++){const k=X.length-1;if(i<m-1&&Math.hypot(fx[i]-X[k],fy[i]-Y[k])<step)continue;if(open){if(seg[i]<=n-6)settled=X.length+1;else open=false}X.push(fx[i]);Y.push(fy[i])}
+function flatStamps(s){const {fx,fy,seg,n}=fine(s),m=fx.length,cs=Math.cos(SLANT),sn=Math.sin(SLANT),hl=s.size/2,ht=Math.max(.3,s.size*.1),step=Math.max(.75,s.size*.05),X=[fx[0]],Y=[fy[0]],R=[],D=[0];let settled=0,open=true;
+ for(let i=1;i<m;i++){const k=X.length-1,d=Math.hypot(fx[i]-X[k],fy[i]-Y[k]);if(i<m-1&&d<step)continue;if(open){if(seg[i]<=n-6)settled=X.length+1;else open=false}X.push(fx[i]);Y.push(fy[i]);D.push(D[k]+d)}
  for(let i=0;i<X.length;i++)R.push(hl+ht);
- /* the bar's four corners, in clockwise order on screen, and each side's outward direction */
- const cx=[cs*hl-sn*ht,cs*hl+sn*ht,-cs*hl+sn*ht,-cs*hl-sn*ht],cy=[sn*hl+cs*ht,sn*hl-cs*ht,-sn*hl-cs*ht,-sn*hl+cs*ht],ex=[cs,-sn,-cs,sn],ey=[sn,-cs,-sn,cs];
+ /* each side's outward direction, for a bar whose corners run clockwise on screen */
+ const ex=[cs,sn,-cs,-sn],ey=[sn,-cs,-sn,cs],cx=[0,0,0,0],cy=[0,0,0,0];
+ /* corners of a piece of the bar: centred c along the bar, half-length l */
+ const corners=(c,l)=>{cx[0]=cs*(c+l)-sn*ht;cy[0]=sn*(c+l)+cs*ht;cx[1]=cs*(c+l)+sn*ht;cy[1]=sn*(c+l)-cs*ht;cx[2]=cs*(c-l)+sn*ht;cy[2]=sn*(c-l)-cs*ht;cx[3]=cs*(c-l)-sn*ht;cy[3]=sn*(c-l)+cs*ht};
  const bar=(x,px,py)=>{x.moveTo(px+cx[0],py+cy[0]);for(let k=1;k<4;k++)x.lineTo(px+cx[k],py+cy[k]);x.closePath()};
- return shape({count:X.length,settled,X,Y,R,trace(x,from,to){if(X.length===1){if(from<1&&to>0)bar(x,X[0],Y[0]);return}
-   for(let i=Math.max(1,from);i<to;i++){const ax=X[i-1],ay=Y[i-1],bx=X[i],by=Y[i],dx=bx-ax,dy=by-ay;let first=true;
-    /* side k runs from corner k to corner k+1; a side facing the way the bar moves travels with the far end (b), the others stay at the near end (a) */
-    for(let k=0;k<4;k++){const prev=ex[(k+3)%4]*dx+ey[(k+3)%4]*dy>0,next=ex[k]*dx+ey[k]*dy>0;
-     const put=(ox,oy)=>{if(first){x.moveTo(ox+cx[k],oy+cy[k]);first=false}else x.lineTo(ox+cx[k],oy+cy[k])};
-     if(prev&&next)put(bx,by);else if(!prev&&!next)put(ax,ay);else if(!prev&&next){put(ax,ay);put(bx,by)}else{put(bx,by);put(ax,ay)}}
-    x.closePath()}}})}
+ /* side k runs from corner k to corner k+1; a side facing the way the bar moves travels with the far end (b), the others stay at the near end (a) */
+ const sweep=(x,ax,ay,bx,by)=>{const dx=bx-ax,dy=by-ay;let first=true;for(let k=0;k<4;k++){const prev=ex[(k+3)%4]*dx+ey[(k+3)%4]*dy>0,next=ex[k]*dx+ey[k]*dy>0;
+   const put=(ox,oy)=>{if(first){x.moveTo(ox+cx[k],oy+cy[k]);first=false}else x.lineTo(ox+cx[k],oy+cy[k])};
+   if(prev&&next)put(bx,by);else if(!prev&&!next)put(ax,ay);else if(!prev&&next){put(ax,ay);put(bx,by)}else{put(bx,by);put(ax,ay)}}x.closePath()};
+ const K=s.dry>0&&X.length>1?clamp(Math.round(s.size/3),4,9):1;
+ if(K>1){/* Dry: each hair of the bar leaves its own ribbon. How wide a ribbon is depends on how the bar is travelling: broad when
+    it moves across its slant, down to the bar's own thickness when it moves along it. The two ends keep the bar's slanted edge. */
+  /* At each stamp: (ux,uy) points across the direction of travel; wide is half the stroke's width there (the bar's length and its
+     thickness, each as seen across the travel); lift moves a hair sideways by its share of the bar's thickness, so K hairs at full
+     load fill that width exactly, side by side. */
+  const N=X.length,load=hairs(s,K),ux=new Float64Array(N),uy=new Float64Array(N),wide=new Float64Array(N),lift=new Float64Array(N);
+  for(let i=0;i<N;i++){const a=Math.max(0,i-1),b=Math.min(N-1,i+1),dx=X[b]-X[a],dy=Y[b]-Y[a],d=Math.hypot(dx,dy)||1;ux[i]=-dy/d;uy[i]=dx/d;const across=Math.abs(cs*dy-sn*dx)/d,along=Math.abs(cs*dx+sn*dy)/d;wide[i]=hl*across+ht*along;lift[i]=ht*along*(cs*ux[i]+sn*uy[i]<0?-1:1)}
+  return shape({count:N,settled:Math.max(0,settled-1),X,Y,R,trace(x,from,to){const lx=[],ly=[],rx=[],ry=[];for(let j=0;j<K;j++){const o=(2*j+1)/K-1,c0=o*hl,ox=c0*cs,oy=c0*sn;
+    /* the bar's slanted edge: always where the brush touches down, and at the lift only where the hair still carries a full load */
+    for(let i=from;i<to;i++){if(i===0||i===N-1){const q=load(j,D[i]),l=hl/K*Math.max(q,1.05);if(!i||q>=1){corners(c0,l);quad(x,X[i]+cx[0],Y[i]+cy[0],X[i]+cx[1],Y[i]+cy[1],X[i]+cx[2],Y[i]+cy[2],X[i]+cx[3],Y[i]+cy[3])}}
+    }
+    let lp=0;for(let i=Math.max(0,from-2);i<to;i++){const l=load(j,D[i]),on=l>=.05||lp>=.05;lp=l;
+     if(on){const hw=wide[i]/K*l,px=X[i]+ox+ux[i]*o*lift[i],py=Y[i]+oy+uy[i]*o*lift[i];lx.push(px-ux[i]*hw);ly.push(py-uy[i]*hw);rx.push(px+ux[i]*hw);ry.push(py+uy[i]*hw)}
+     if(!on||i===to-1){ribbon(x,lx,ly,rx,ry);lx.length=ly.length=rx.length=ry.length=0}}}}})}
+ const sweepAll=(x,i)=>{corners(0,hl);sweep(x,X[i-1],Y[i-1],X[i],Y[i])};
+ return shape({count:X.length,settled,X,Y,R,trace(x,from,to){if(X.length===1){if(from<1&&to>0){corners(0,hl);bar(x,X[0],Y[0])}return}
+   for(let i=Math.max(1,from);i<to;i++)sweepAll(x,i)}})}
 /* draw(x,from,to) fills stamps from..to-1 in fixed groups of BATCH (from must be a multiple of BATCH), so a stroke painted
    in parts gives the same pixels as one painted in one go. */
 function shape(st){st.draw=(x,from,to)=>{for(let b=from;b<to;b+=BATCH){x.beginPath();st.trace(x,b,Math.min(to,b+BATCH));x.fill('nonzero')}};return st}
@@ -1408,22 +1449,42 @@ paint=function(s,ctx=c.getContext('2d')){if(!s||s.erase||!isPaint(s.tool))return
  const B=box(st,0,st.count,m,cv);if(B.w<=0||B.h<=0){ctx.restore();return}
  onSpare(m,B,s.color);st.draw(sx,0,st.count);ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=a;ctx.drawImage(spare,0,0,B.w,B.h,B.x,B.y,B.w,B.h);ctx.restore()};
 
-/* ---- a new paint stroke takes the brush's opacity ---- */
+/* ---- a new paint stroke takes the brush's opacity and dryness (its size comes from the Size slider, which the brush owns while in hand) ---- */
 const baseDown=c.onpointerdown;
-c.onpointerdown=function(e){const before=current;baseDown.call(this,e);if(current&&current!==before&&!current.erase&&isPaint(current.tool)){const a=opacity[current.tool]/100;if(a<1)current.alpha=a;render()}};
+c.onpointerdown=function(e){const before=current;baseDown.call(this,e);if(current&&current!==before&&!current.erase&&isPaint(current.tool)){const q=set[current.tool],a=q.opacity/100;if(a<1)current.alpha=a;if(q.dry>0)current.dry=q.dry/100;render()}};
 
-/* ---- the Paint opacity slider: in the Drawing window and in the Colors box, shown while a brush is in hand ---- */
-const rows=new Set();
-function makeRow(){const row=document.createElement('label');row.className='sk-opacity-row';row.innerHTML='<span>Paint opacity</span><input type="range" min="5" max="100" step="5" aria-label="Paint opacity"><output>100%</output>';
- const inp=row.querySelector('input');inp.addEventListener('input',()=>setOpacity(+inp.value));inp.addEventListener('change',()=>setOpacity(+inp.value));rows.add(row);syncRow(row);return row}
-function syncRow(row){const t=toolInHand();row.hidden=!t;if(!t)return;const v=opacity[t];row.querySelector('input').value=String(v);row.querySelector('output').textContent=v+'%'}
-function syncAll(){for(const row of [...rows]){if(!row.isConnected&&row.dataset.keep!=='1'){rows.delete(row);continue}syncRow(row)}}
-function setOpacity(v,tool=toolInHand()){if(!tool||!isPaint(tool)||!Number.isFinite(v))return;opacity[tool]=clamp(Math.round(v/5)*5,5,100);try{localStorage.setItem(KEY,JSON.stringify(opacity))}catch(_){}syncAll()}
-const css=document.createElement('style');css.textContent='.sk-opacity-row{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:6px}.sk-opacity-row[hidden]{display:none}.sk-opacity-row input{flex:1;min-width:0;height:32px;accent-color:#1d3f73;touch-action:none}.sk-opacity-row output{flex:0 0 42px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}#sk-color-pop .sk-opacity-row{margin:10px 0 0;font-size:13px;color:#0f2447}#sk-color-pop .sk-opacity-row span{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#2a5fae}';document.head.append(css);
-const sizeRow=document.getElementById('size')?.parentElement;if(sizeRow){const row=makeRow();row.dataset.keep='1';sizeRow.after(row)}
-window.skPopExtra=()=>makeRow();
-document.addEventListener('sk-drawing-state',syncAll);syncAll();
-window.skPaint={stamps:s=>{const t=stamps[s.tool](s);return {count:t.count,settled:t.settled,X:t.X,Y:t.Y,R:t.R}},tools:()=>[...PAINT],opacity:(v,tool)=>{if(v!==undefined)setOpacity(v,tool);const t=tool||toolInHand();return t?opacity[t]:null}};
+/* ---- each brush owns its Size: the Size slider shows the brush's size while a brush is in hand, and the pens' size otherwise ---- */
+const sizeInput=document.getElementById('size');let lastTool=undefined,syncing=false;
+function setSizeSlider(v){if(!sizeInput||+sizeInput.value===v)return;syncing=true;sizeInput.value=String(v);sizeInput.dispatchEvent(new Event('input',{bubbles:true}));syncing=false}
+function toolChanged(){const t=toolInHand();if(t===lastTool||!sizeInput)return;const first=lastTool===undefined,was=lastTool;lastTool=t;
+ if(t){if(!was&&!(first&&penSize!==null))penSize=clamp(+sizeInput.value||4,1,40);if(first&&penSize===null)penSize=4;setSizeSlider(set[t].size)}else if(was&&penSize!==null)setSizeSlider(penSize);store()}
+sizeInput?.addEventListener('input',()=>{if(syncing)return;const t=toolInHand();if(t){set[t].size=clamp(Math.round(+sizeInput.value),1,40);store();syncAll()}});
+
+/* ---- Brush settings: Size, Paint opacity, Dry brush and a sample stroke. Shown only while a brush is in hand. ---- */
+const blocks=new Set(),NAMES={brush:'Round brush',flatbrush:'Flat brush'},FIELDS=[['size','Brush size',1,40,1,v=>String(v)],['opacity','Paint opacity',5,100,5,v=>v+'%'],['dry','Dry brush',0,100,5,v=>v+'%']];
+function makeBlock(){const box=document.createElement('div');box.className='sk-brush-block';box.innerHTML='<div class="h"></div><canvas class="sample" width="1" height="1" aria-label="Sample stroke"></canvas>'+FIELDS.map(f=>'<label data-f="'+f[0]+'"><span>'+f[1]+'</span><input type="range" min="'+f[2]+'" max="'+f[3]+'" step="'+f[4]+'" aria-label="'+f[1]+'"><output></output></label>').join('');
+ for(const f of FIELDS){const inp=box.querySelector('[data-f="'+f[0]+'"] input'),go=()=>setValue(f[0],+inp.value);inp.addEventListener('input',go);inp.addEventListener('change',go)}
+ blocks.add(box);syncBlock(box);return box}
+function sample(cv,t){const W=cv.clientWidth||220,H=56,k=Math.min(devicePixelRatio||1,3);if(cv.width!==Math.round(W*k)||cv.height!==Math.round(H*k)){cv.width=Math.round(W*k);cv.height=Math.round(H*k)}cv.style.height=H+'px';
+ const g=cv.getContext('2d'),q=set[t],mult=t==='brush'?2.4:3,pts=[];g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.setTransform(k,0,0,k,0,0);
+ for(let i=0;i<=40;i++){const u=i/40;pts.push([(16+(W-32)*u)/w,(H/2+Math.sin(u*Math.PI*2)*H*.2)/h,.5,i*14])}
+ const s={erase:false,tool:t,color:document.getElementById('color')?.value||'#222222',size:q.size*mult,points:pts};if(q.opacity<100)s.alpha=q.opacity/100;if(q.dry>0)s.dry=q.dry/100;paint(s,g)}
+function syncBlock(box){const t=toolInHand();if(box.hidden!==!t)box.hidden=!t;if(!t)return;box.querySelector('.h').textContent=NAMES[t]+' settings';
+ for(const f of FIELDS){const row=box.querySelector('[data-f="'+f[0]+'"]');row.querySelector('input').value=String(set[t][f[0]]);row.querySelector('output').textContent=f[5](set[t][f[0]])}
+ if(box.isConnected&&box.offsetParent!==null)sample(box.querySelector('.sample'),t)}
+function syncAll(){toolChanged();for(const box of [...blocks]){if(!box.isConnected&&box.dataset.keep!=='1'){blocks.delete(box);continue}syncBlock(box)}}
+function setValue(field,v,tool=toolInHand()){if(!tool||!isPaint(tool)||!Number.isFinite(v))return;const f=FIELDS.find(x=>x[0]===field);if(!f)return;set[tool][field]=clamp(Math.round(v/f[4])*f[4],f[2],f[3]);store();if(field==='size'&&tool===toolInHand())setSizeSlider(set[tool].size);syncAll()}
+const css=document.createElement('style');css.textContent='.sk-brush-block{margin-top:8px;padding:8px;border:1px solid #c3cfdb;border-radius:10px;background:#fff;color:#0f2447;font:13px -apple-system,BlinkMacSystemFont,sans-serif}.sk-brush-block[hidden]{display:none}.sk-brush-block .h{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#2a5fae;margin-bottom:6px}.sk-brush-block .sample{display:block;width:100%;height:56px;border-radius:8px;background:#fff;border:1px solid #e1e7ee;margin-bottom:4px}.sk-brush-block label{display:flex;align-items:center;gap:8px;margin-top:4px}.sk-brush-block label span{flex:0 0 96px;font-weight:600}.sk-brush-block input{flex:1;min-width:0;height:32px;accent-color:#1d3f73;touch-action:none}.sk-brush-block output{flex:0 0 38px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.skpanel .sk-brush-block{min-width:236px}';document.head.append(css);
+/* In the Drawing window (under Size) and at the top of the Transform window; the Colors box asks for one each time it opens. */
+if(sizeInput?.parentElement){const b=makeBlock();b.dataset.keep='1';sizeInput.parentElement.after(b)}
+{const tp=document.querySelector('.skpanel[aria-label="Transform"]'),title=tp?.querySelector('.sk-palette-title');if(title){const b=makeBlock();b.dataset.keep='1';title.after(b)}}
+window.skPopExtra=()=>{const b=makeBlock();requestAnimationFrame(()=>syncBlock(b));return b};
+document.addEventListener('sk-drawing-state',syncAll);document.getElementById('color')?.addEventListener('input',()=>requestAnimationFrame(syncAll));
+/* a window that was closed while the brush changed shows a fresh sample when it opens */
+new MutationObserver(()=>requestAnimationFrame(syncAll)).observe(document.body,{attributes:true,attributeFilter:['hidden'],subtree:true});
+syncAll();
+const value=f=>(v,tool)=>{if(v!==undefined)setValue(f,v,tool);const t=tool||toolInHand();return t?set[t][f]:null};
+window.skPaint={stamps:s=>{const t=stamps[s.tool](s);return {count:t.count,settled:t.settled,X:t.X,Y:t.Y,R:t.R}},tools:()=>[...PAINT],opacity:value('opacity'),size:value('size'),dry:value('dry'),penSize:()=>penSize};
 })();
 </script>
 <style id="sk-brand-theme">

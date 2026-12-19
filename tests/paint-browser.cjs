@@ -1,4 +1,4 @@
-// Build 102 paint, step 1: Round brush, Flat brush and Paint opacity.
+// Paint: Round brush, Flat brush, Paint opacity (Build 102); own brush sizes, Dry brush and Brush settings (Build 103).
 // Every check is a measurement: pixel colours, stroke widths, counts and timings. No screenshots are judged by eye.
 // Run from repository root: node tests/paint-browser.cjs
 const {chromium,webkit}=require('playwright');
@@ -38,7 +38,17 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  const setSize=v=>page.evaluate(v=>{const s=document.getElementById('size');s.value=v;s.dispatchEvent(new Event('input',{bubbles:true}))},v);
 
  // ---- 1. The brushes are real tools: in the Tools menu, on the toolbar, with their own colour ----
- await setSize(10);await pick('Round brush');assert.equal(await page.evaluate(()=>drawTool),'brush');
+ // Each brush owns its Size: a new brush starts wide (a pen's size would make it look like a pen), and the pens keep theirs.
+ await setSize(6);await pick('Round brush');assert.equal(await page.evaluate(()=>drawTool),'brush');
+ assert.deepEqual(await page.evaluate(()=>[document.getElementById('size').value,window.skPaint.size(),window.skPaint.dry(),window.skPaint.opacity()]),['14',14,25,100],'Round brush starts at Size 14, Dry brush 25%, full opacity');
+ await pick('Flat brush');assert.deepEqual(await page.evaluate(()=>[document.getElementById('size').value,window.skPaint.dry()]),['12',35],'Flat brush starts at Size 12, Dry brush 35%');
+ await pick('Pencil');assert.equal(await page.evaluate(()=>document.getElementById('size').value),'6','the pens kept their own size');
+ await pick('Round brush');await setSize(20);await pick('Ballpoint');assert.equal(await page.evaluate(()=>document.getElementById('size').value),'6','changing the brush size leaves the pens alone');
+ await page.locator('#sk-master-tools').click();await page.locator('.sk-master-menu button').filter({hasText:/^\s*Eraser\s*$/}).first().click();assert.equal(await page.evaluate(()=>document.getElementById('size').value),'6','the Eraser uses the pens\' size');
+ await pick('Round brush');assert.equal(await page.evaluate(()=>document.getElementById('size').value),'20','the brush kept its size');
+ await setSize(3);await pick('Flat brush');assert.equal(await page.evaluate(()=>document.getElementById('size').value),'12','each brush has its own size');
+ // The measurements below are for a smooth (not dry) brush at Size 10.
+ await page.evaluate(()=>{for(const t of ['brush','flatbrush']){window.skPaint.dry(0,t);window.skPaint.size(10,t)}});await pick('Round brush');assert.equal(await page.evaluate(()=>document.getElementById('size').value),'10');
  const dockBrush=page.locator('.sk-dock-item[data-tool-name="Round brush"]');assert.equal(await dockBrush.isVisible(),true,'Round brush is on the toolbar after choosing it');assert.equal(await dockBrush.locator('svg').count(),1,'with its icon');
  await page.evaluate(()=>window.skUseColor('#2a6fdb'));await pick('Flat brush');assert.equal(await page.evaluate(()=>drawTool),'flatbrush');await page.evaluate(()=>window.skUseColor('#d9483b'));
  await pick('Round brush');assert.equal(await page.evaluate(()=>document.getElementById('color').value),'#2a6fdb','Round brush kept its own colour');
@@ -66,18 +76,21 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  await lay('flatbrush','#d9483b',30,1,line(215-120*cx,400-120*sy,215+120*cx,400+120*sy,60));const thin=await thick(215,400,-sy,cx);
  await wipe();await lay('flatbrush','#d9483b',30,1,line(215+100*sy,400-100*cx,215-100*sy,400+100*cx,60));const broad=await thick(215,400,cx,sy);
  assert(thin>=5&&thin<=7.5,'along the slant the stroke is thin (a fifth of the brush): '+thin);assert(broad>=29&&broad<=32,'across the slant it is as broad as the brush: '+broad);
- await wipe();await pick('Flat brush');await draw(line(60,400,360,400),6);s=await page.evaluate(()=>{const s=strokes[strokes.length-1];return [s.tool,s.size,s.alpha]});assert.deepEqual(s,['flatbrush',30,undefined],'a Flat brush stroke at Size 10 is 30 wide');
+ // The edge of a flat stroke is a clean line: the same thickness all along a straight stroke, and the area of the swept bar.
+ let lo=99,hi=0;for(let k=-60;k<=60;k+=6){const v=await thick(215-k*sy,400+k*cx,cx,sy);lo=Math.min(lo,v);hi=Math.max(hi,v)}assert(hi-lo<=1.5,'flat stroke thickness is steady along its length (within pixel-grid error): '+lo+' to '+hi);
+ {const area=await page.evaluate(()=>{const c=document.getElementById('pad'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let a=0;for(let i=3;i<d.length;i+=4)a+=d[i]/255;return a/((c.width/c.getBoundingClientRect().width)**2)}),ideal=200*30+30*6;assert(Math.abs(area-ideal)/ideal<.015,'the flat stroke covers exactly the area the bar sweeps: '+area.toFixed(0)+' of '+ideal+' square px')}
+ await wipe();await pick('Flat brush');await draw(line(60,400,360,400),6);s=await page.evaluate(()=>{const s=strokes[strokes.length-1];return [s.tool,s.size,s.alpha,s.dry]});assert.deepEqual(s,['flatbrush',30,undefined,undefined],'a Flat brush stroke at Size 10 is 30 wide');
  assert.deepEqual(await px(210,400),[217,72,59,255],'solid paint');const flatH=await thick(210,400,0,1);assert(flatH>=22&&flatH<=27,'a level stroke is part-way between thin and broad: '+flatH);
 
  // ---- 4. Paint opacity ----
  // The slider lives in the Colors box and in the Drawing window, only while a brush is in hand, and each brush keeps its own.
- await pick('Round brush');const chip=page.locator('#sk-color-chip'),pop=page.locator('#sk-color-pop');await chip.click();const row=pop.locator('.sk-opacity-row');
+ await pick('Round brush');const chip=page.locator('#sk-color-chip'),pop=page.locator('#sk-color-pop');await chip.click();const row=pop.locator('.sk-brush-block [data-f=opacity]');
  assert.equal(await row.isVisible(),true,'Paint opacity shows in the Colors box for a brush');assert.equal(await row.locator('output').textContent(),'100%');
  await row.locator('input').evaluate(el=>{el.value='40';el.dispatchEvent(new Event('input',{bubbles:true}))});assert.equal(await row.locator('output').textContent(),'40%');assert.equal(await page.evaluate(()=>window.skPaint.opacity()),40);await pop.locator('.t button').click();
  await pick('Flat brush');assert.equal(await page.evaluate(()=>window.skPaint.opacity()),100,'Flat brush keeps its own opacity');
- await pick('Pencil');await chip.click();assert.equal(await pop.locator('.sk-opacity-row').isVisible(),false,'no Paint opacity for a pencil');await pop.locator('.t button').click();
+ await pick('Pencil');await chip.click();assert.equal(await pop.locator('.sk-brush-block').isVisible(),false,'no brush settings for a pencil');await pop.locator('.t button').click();
  await pick('Round brush');assert.equal(await page.evaluate(()=>window.skPaint.opacity()),40,'Round brush still at 40%');
- assert.equal(await page.evaluate(()=>{const r=document.querySelector('.skrow .sk-opacity-row,.sk-opacity-row[data-keep]');return r&&!r.hidden&&r.querySelector('input').value}),'40','the Drawing window shows the same setting');
+ assert.equal(await page.evaluate(()=>{const r=document.querySelector('.skpanel[aria-label="Drawing"] .sk-brush-block');return r&&!r.hidden&&r.querySelector('[data-f=opacity] input').value}),'40','the Drawing window shows the same setting');
  // One coat: exactly 40% of the colour over white paper, the same everywhere inside the stroke.
  await wipe();await draw(line(40,120,380,120),8);assert.equal(await page.evaluate(()=>strokes[strokes.length-1].alpha),.4,'the stroke remembers 40%');
  const blue=rgb('#2a6fdb'),coat=over(blue,.4);assert(close(await seen(210,120),coat,2),'one coat at 40%: '+await seen(210,120)+' vs '+coat);assert(close(await seen(150,116),coat,2)&&close(await seen(260,125),coat,2),'even coat across the stroke');
@@ -100,7 +113,7 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  await history('undo');assert(close(await seen(300,500),coat,2),'Undo brings back erased paint');
  await page.setViewportSize({width:932,height:430});await page.waitForTimeout(300);assert((await fullRepaintDiff())<10,'matches a full repaint after turning the phone');await page.setViewportSize({width:430,height:932});await page.waitForTimeout(300);assert((await fullRepaintDiff())<10,'and after turning it back');
  // Stay inside the lines keeps paint inside a pencil outline.
- await wipe();await pick('Pencil');await setSize(4);await draw([[60,620],[200,620],[200,760],[60,760],[60,621]],4);await page.evaluate(()=>window.skStayInside(true));await setSize(10);await pick('Round brush');
+ await wipe();await pick('Pencil');await setSize(4);await draw([[60,620],[200,620],[200,760],[60,760],[60,621]],4);await page.evaluate(()=>window.skStayInside(true));await pick('Round brush');
  await page.waitForTimeout(600);await draw(line(100,690,330,690),8);await page.waitForFunction(()=>!!strokes[strokes.length-1].clip,null,{timeout:5000});await page.waitForTimeout(200);
  assert((await px(140,690))[3]>0,'paint inside the outline');assert.equal((await px(260,690))[3],0,'no paint outside the outline');await page.evaluate(()=>window.skStayInside(false));
 
@@ -108,13 +121,46 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  await wipe();await lay('brush','#2a6fdb',24,.4,line(60,260,360,260,60));await pick('Pencil');await chip.click();await pop.locator('[data-a=pick]').click();await page.waitForFunction(()=>window.skDropper.ready());await page.touchscreen.tap(X(210),Y(260));
  const picked=rgb(await page.evaluate(()=>document.getElementById('color').value));assert(close(picked,coat,2),'eyedropper picks the see-through blue as seen: '+picked+' vs '+coat);
 
+ // ---- 6b. Dry brush: the stroke is laid as hairs that run short of paint ----
+ const cover=(x0,y0,x1,y1)=>page.evaluate(([x0,y0,x1,y1])=>{const c=document.getElementById('pad'),r=c.getBoundingClientRect(),k=c.width/r.width,d=c.getContext('2d').getImageData(Math.round(x0*k),Math.round(y0*k),Math.round((x1-x0)*k),Math.round((y1-y0)*k)).data;let n=0,mx=0;for(let i=3;i<d.length;i+=4){if(d[i]>60)n++;if(d[i]>mx)mx=d[i]}return {n,mx}},[x0,y0,x1,y1]);
+ for(const [tool,size] of [['brush',24],['flatbrush',30]]){
+  await wipe();await lay(tool,'#2a6fdb',size,1,line(40,300,390,300,88));const solid=await cover(40,270,390,330),sEarly=await cover(60,270,120,330),sLate=await cover(300,270,360,330);
+  await wipe();await page.evaluate(({tool,size})=>{strokes.push({erase:false,tool,color:'#2a6fdb',size,dry:.8,points:Array.from({length:89},(_,i)=>[(40+350*i/88)/w,300/h,.5,i*16])});render()},{tool,size});
+  const dry=await cover(40,270,390,330),dEarly=await cover(60,270,120,330),dLate=await cover(300,270,360,330);
+  assert(dry.n<solid.n*.9&&dry.n>solid.n*.3,tool+': a dry stroke leaves gaps but is still a stroke: '+dry.n+' of '+solid.n+' pixels');
+  assert(dEarly.n/sEarly.n>dLate.n/sLate.n+.08,tool+': the brush runs out as it goes: '+(dEarly.n/sEarly.n).toFixed(2)+' covered early, '+(dLate.n/sLate.n).toFixed(2)+' late');
+  assert(dEarly.n>sEarly.n*.7,tool+': a dry stroke starts nearly full: '+(dEarly.n/sEarly.n).toFixed(2));
+  // See-through and dry: still one even coat. No pixel is darker than one coat, even where hairs overlap.
+  await wipe();await page.evaluate(({tool,size})=>{strokes.push({erase:false,tool,color:'#2a6fdb',size,dry:.5,alpha:.4,points:Array.from({length:89},(_,i)=>[(40+350*i/88)/w,(300+30*Math.sin(i/9))/h,.5,i*16])});render()},{tool,size});
+  const c40=await cover(30,240,400,360);assert(c40.mx<=104&&c40.mx>=100,tool+': dry and see-through is one even coat (40% = 102 of 255): strongest pixel '+c40.mx);
+  assert((await fullRepaintDiff())<10,tool+': dry stroke repaints the same every time');}
+ // Drawn by hand, a stroke remembers the brush's dryness; a smooth brush stores none.
+ await wipe();await pick('Round brush');await page.evaluate(()=>window.skPaint.dry(60));await draw(line(40,300,380,300),6);assert.equal(await page.evaluate(()=>strokes[strokes.length-1].dry),.6,'the stroke remembers Dry brush 60%');
+ await page.evaluate(()=>window.skPaint.dry(0));await draw(line(40,360,380,360),6);assert.equal(await page.evaluate(()=>strokes[strokes.length-1].dry),undefined);
+
+ // ---- 6c. Brush settings: Size, Paint opacity, Dry brush and a sample, wherever he looks for them ----
+ const inked=loc=>loc.evaluate(cv=>{const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>60)n++;return n});
+ await chip.click();const blk=pop.locator('.sk-brush-block');assert.equal(await blk.isVisible(),true);assert.equal(await blk.locator('.h').textContent(),'Round brush settings');
+ const sm=blk.locator('canvas.sample');await page.waitForTimeout(100);const smooth=await inked(sm);assert(smooth>500,'the sample shows a stroke: '+smooth+' pixels');
+ const slide=async(f,v)=>blk.locator('[data-f='+f+'] input').evaluate((el,v)=>{el.value=String(v);el.dispatchEvent(new Event('input',{bubbles:true}))},v);
+ await slide('dry',90);assert.equal(await page.evaluate(()=>window.skPaint.dry()),90);assert.equal(await blk.locator('[data-f=dry] output').textContent(),'90%');const dried=await inked(sm);assert(dried<smooth*.92,'the sample shows the dry streaks: '+dried+' vs '+smooth);
+ await slide('size',20);assert.deepEqual(await page.evaluate(()=>[window.skPaint.size(),document.getElementById('size').value]),[20,'20'],'Brush size in the Colors box drives the brush');assert(await inked(sm)>dried*1.3,'and the sample grows');
+ await slide('size',10);await slide('dry',0);await pop.locator('.t button').click();
+ // The Transform window, where he looked for brush options, and the Drawing window carry the same block.
+ await page.locator('#sk-master-tools').click();await page.getByRole('button',{name:'Open Transform tool window',exact:true}).click();const tblk=page.locator('.skpanel[aria-label="Transform"] .sk-brush-block');
+ assert.equal(await tblk.isVisible(),true,'Brush settings show in the Transform window while a brush is in hand');await page.waitForTimeout(100);assert(await inked(tblk.locator('canvas.sample'))>500,'with a sample stroke');
+ await tblk.locator('[data-f=size] input').evaluate(el=>{el.value='16';el.dispatchEvent(new Event('input',{bubbles:true}))});assert.equal(await page.evaluate(()=>window.skPaint.size()),16);assert.equal(await page.evaluate(()=>drawTool),'brush','the brush is still in hand');
+ await tblk.locator('[data-f=size] input').evaluate(el=>{el.value='10';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await page.locator('.skpanel[aria-label="Transform"] .sk-palette-title button[aria-label^="Close"]').click();
+ await pick('Pencil');await page.locator('#sk-master-tools').click();await page.getByRole('button',{name:'Open Transform tool window',exact:true}).click();assert.equal(await tblk.isVisible(),false,'no brush settings in Transform for a pencil');await page.locator('.skpanel[aria-label="Transform"] .sk-palette-title button[aria-label^="Close"]').click();
+
  // ---- 7. Refresh keeps paint exactly: colour, opacity, shape ----
  await wipe();await pick('Round brush');await draw(line(40,200,380,200),6);await pick('Flat brush');await page.evaluate(()=>window.skPaint.opacity(60));await draw(line(210,140,210,300),6);
  const snap=await page.evaluate(()=>JSON.stringify(strokes)),before=[await px(210,200),await px(100,200),await px(210,280)];
  await Promise.all([page.waitForEvent('framenavigated',{predicate:f=>f===page.mainFrame()&&f.url().includes('sk-recover='),timeout:45000}),page.evaluate(()=>document.getElementById('sk-refresh').click())]);
  await page.waitForFunction(()=>!new URL(location.href).searchParams.has('sk-recover'),null,{timeout:20000});await ready();await page.waitForFunction(()=>strokes.length===2,null,{timeout:20000});await page.waitForTimeout(400);
  assert.equal(await page.evaluate(()=>JSON.stringify(strokes)),snap,'strokes identical after Refresh');assert.deepEqual([await px(210,200),await px(100,200),await px(210,280)],before,'pixels identical after Refresh');
- assert.deepEqual(await page.evaluate(()=>[window.skPaint.opacity(undefined,'brush'),window.skPaint.opacity(undefined,'flatbrush'),drawTool]),[40,60,'flatbrush'],'each brush kept its opacity, and the brush is still in hand');
+ assert.deepEqual(await page.evaluate(()=>[window.skPaint.opacity(undefined,'brush'),window.skPaint.opacity(undefined,'flatbrush'),drawTool,window.skPaint.size(undefined,'brush'),window.skPaint.size(undefined,'flatbrush'),document.getElementById('size').value,window.skPaint.penSize()]),[40,60,'flatbrush',10,10,'10',4],'each brush kept its opacity and size, the pens kept theirs (4, set for the pencil outline above), and the brush is still in hand');
 
  // ---- 8. Speed: paint must not slow the app down ----
  // While a stroke is being drawn, only its moving end is repainted. Draw a very long stroke (2,000 points, with long
@@ -122,13 +168,13 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  // drawing is the same picture as the finished stroke, and (c) the part already laid down never shifts.
  const liveRun=await page.evaluate(()=>{const cv=document.getElementById('pad'),g=cv.getContext('2d'),out={};
   const seenDiff=(A,B)=>{let n40=0,n128=0;for(let k=0;k<A.length;k+=4){const a=A[k+3]/255,b=B[k+3]/255;let e=0;for(let q=0;q<3;q++)e=Math.max(e,Math.abs((A[k+q]*a+255*(1-a))-(B[k+q]*b+255*(1-b))));if(e>40)n40++;if(e>128)n128++}return [n40,n128]};
-  for(const tool of ['brush','flatbrush'])for(const alpha of [1,.4]){strokes.length=0;const all=[];for(let i=0;i<2000;i++)all.push([(40+340*(i%200)/200)/w,(100+i*.3+30*Math.sin(i/9))/h,.5,i*8]);
-   const s={erase:false,tool,color:'#2a6fdb',size:24,points:[]};if(alpha<1)s.alpha=alpha;current=s;let early=0,ne=0,late=0,nl=0,worst=0,soft=0,hard=0,moved=0,prev=null;
+  for(const tool of ['brush','flatbrush'])for(const [alpha,dry] of [[1,0],[.4,0],[.4,.6]]){strokes.length=0;const all=[];for(let i=0;i<2000;i++)all.push([(40+340*(i%200)/200)/w,(100+i*.3+30*Math.sin(i/9))/h,.5,i*8]);
+   const s={erase:false,tool,color:'#2a6fdb',size:24,points:[]};if(alpha<1)s.alpha=alpha;if(dry)s.dry=dry;current=s;let early=0,ne=0,late=0,nl=0,worst=0,soft=0,hard=0,moved=0,prev=null;
    for(let i=0;i<2000;i++){s.points.push(all[i]);if(i%3)continue;const t=performance.now();render();g.getImageData(0,0,1,1);const ms=performance.now()-t;if(i>=150&&i<450){early+=ms;ne++}if(i>=1700){late+=ms;nl++;worst=Math.max(worst,ms)}
     if(i%60===0){const st=window.skPaint.stamps(s);if(prev){if(st.settled<prev.settled)moved++;for(let k=0;k<prev.settled;k++)if(Math.abs(st.X[k]-prev.X[k])+Math.abs(st.Y[k]-prev.Y[k])+Math.abs(st.R[k]-prev.R[k])>1e-6){moved++;break}}prev=st}
     if(i===30||i===300||i===1203||i===1998){const ref=document.createElement('canvas');ref.width=cv.width;ref.height=cv.height;const r=ref.getContext('2d');r.setTransform(g.getTransform());paint({...s,points:s.points.slice()},r);const d=seenDiff(g.getImageData(0,0,cv.width,cv.height).data,r.getImageData(0,0,cv.width,cv.height).data);soft+=d[0];hard+=d[1]}}
    const st=window.skPaint.stamps(s),t0=performance.now();for(let k=0;k<3;k++)paint({...s},g);g.getImageData(0,0,1,1);const full=(performance.now()-t0)/3;current=null;render();
-   out[tool+'@'+alpha]={early:early/ne,late:late/nl,worst,soft,hard,moved,full,settled:st.settled,count:st.count}}
+   out[tool+'@'+alpha+(dry?'dry':'')]={early:early/ne,late:late/nl,worst,soft,hard,moved,full,settled:st.settled,count:st.count}}
   return out});
  let liveNote='';for(const [k,v] of Object.entries(liveRun)){
   assert(v.late<20,k+': a frame late in a 2,000-point stroke took '+v.late.toFixed(2)+' ms (measured: about 1.5 ms in Chromium, 4 ms in WebKit here, 11 ms in WebKit on the slower online runner)');assert(v.late<v.early*2.5+2,k+': frames must not get slower as the stroke grows: '+v.early.toFixed(2)+' ms early, '+v.late.toFixed(2)+' ms late');
@@ -136,13 +182,13 @@ async function run(engine,name,url){const browser=await engine.launch();try{
   assert.equal(v.moved,0,k+': paint already laid down never shifts while the stroke continues');assert(v.settled>v.count*.9,k+': almost all of a long stroke is settled: '+v.settled+' of '+v.count);
   assert(v.full<250,k+': repainting the whole 2,000-point stroke took '+v.full.toFixed(0)+' ms');liveNote+=' '+k+' '+v.late.toFixed(1)+'ms/frame';}
  // A busy painting: 300 see-through brush strokes, then a new 40-step stroke by hand.
- await page.evaluate(()=>{strokes.length=0;let seed=5;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;for(let k=0;k<300;k++){const x0=30+rnd()*300,y0=80+rnd()*650,pts=[];for(let i=0;i<=24;i++)pts.push([(x0+i*3)/w,(y0+Math.sin(i/4+k)*14)/h,.5,i*16]);strokes.push({erase:false,tool:k%2?'brush':'flatbrush',color:['#2a6fdb','#d9483b','#3bb04e','#f2b632'][k%4],size:k%2?24:30,alpha:.3+.1*(k%5),points:pts})}render()});
+ await page.evaluate(()=>{strokes.length=0;let seed=5;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;for(let k=0;k<300;k++){const x0=30+rnd()*300,y0=80+rnd()*650,pts=[];for(let i=0;i<=24;i++)pts.push([(x0+i*3)/w,(y0+Math.sin(i/4+k)*14)/h,.5,i*16]);const s={erase:false,tool:k%2?'brush':'flatbrush',color:['#2a6fdb','#d9483b','#3bb04e','#f2b632'][k%4],size:k%2?24:30,alpha:.3+.1*(k%5),points:pts};if(k%3)s.dry=.2+.2*(k%4);strokes.push(s)}render()});
  await pick('Round brush');const t0=Date.now();await page.mouse.move(X(60),Y(400));await page.mouse.down();for(let k=1;k<=40;k++)await page.mouse.move(X(60+k*7),Y(400+Math.sin(k/5)*30));await page.mouse.up();const busyMs=Date.now()-t0;
  assert.equal(await page.evaluate(()=>strokes.length),301,'stroke committed on the busy painting');assert(busyMs<4000,'40-step stroke over 300 paint strokes took '+busyMs+' ms'); assert((await fullRepaintDiff())<10,'busy painting matches a full repaint');
  const fullMs=await page.evaluate(()=>{const c=document.getElementById('pad'),ref=document.createElement('canvas');ref.width=c.width;ref.height=c.height;const g=ref.getContext('2d');g.setTransform(c.getContext('2d').getTransform());const t=performance.now();for(const s of strokes)paint(s,g);return performance.now()-t});
- assert(fullMs<1500,'repainting all 301 paint strokes from scratch took '+fullMs.toFixed(0)+' ms');
+ assert(fullMs<1500,'repainting all 301 paint strokes (two-thirds of them dry) from scratch took '+fullMs.toFixed(0)+' ms');
  assert.deepEqual(errors,[],'no script errors: '+errors.join(' | '));
- console.log(name+': PASS paint (brush tools, taper '+w0+'/'+wm+'/'+we+' px, flat '+thin+'/'+broad+' px, opacity coats, undo/eraser/stay-inside, eyedropper, Refresh) · live:'+liveNote+' · busy stroke '+busyMs+' ms · full repaint '+fullMs.toFixed(0)+' ms');
+ console.log(name+': PASS paint (own sizes, brush settings, dry brush, taper '+w0+'/'+wm+'/'+we+' px, flat '+thin+'/'+broad+' px, opacity coats, undo/eraser/stay-inside, eyedropper, Refresh) · live:'+liveNote+' · busy stroke '+busyMs+' ms · full repaint '+fullMs.toFixed(0)+' ms');
  }finally{await browser.close()}}
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
  try{for(const [name,engine] of [['chromium',chromium],['webkit',webkit]])if(!process.env.ENGINE||process.env.ENGINE===name)await run(engine,name,url)}finally{server.close()}
