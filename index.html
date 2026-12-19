@@ -1494,6 +1494,9 @@ document.addEventListener('sk-drawing-state',syncAll);document.getElementById('c
 new MutationObserver(()=>requestAnimationFrame(syncAll)).observe(document.body,{attributes:true,attributeFilter:['hidden'],subtree:true});
 syncAll();
 const value=f=>(v,tool)=>{if(v!==undefined)setValue(f,v,tool);const t=tool||toolInHand();return t?set[t][f]:null};
+/* Build 106: Refresh can restore the drawing before this script has run, so the brush strokes were first drawn by the pen painter
+   and that picture was kept. Now that paint() knows brushes, drop the kept picture and draw everything again. */
+inkCacheList=null;render();
 window.skPaint={stamps:s=>{const t=stamps[s.tool](s);return {count:t.count,settled:t.settled,X:t.X,Y:t.Y,R:t.R}},tools:()=>[...PAINT],opacity:value('opacity'),size:value('size'),dry:value('dry'),penSize:()=>penSize,inHand:()=>!!toolInHand()};
 })();
 </script>

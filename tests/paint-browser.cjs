@@ -181,7 +181,7 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  const snap=await page.evaluate(()=>JSON.stringify(strokes)),before=[await px(210,200),await px(100,200),await px(210,280)];
  await Promise.all([page.waitForEvent('framenavigated',{predicate:f=>f===page.mainFrame()&&f.url().includes('sk-recover='),timeout:45000}),page.evaluate(()=>document.getElementById('sk-refresh').click())]);
  await page.waitForFunction(()=>!new URL(location.href).searchParams.has('sk-recover'),null,{timeout:20000});await ready();await page.waitForFunction(()=>strokes.length===2,null,{timeout:20000});await page.waitForTimeout(400);
- assert.equal(await page.evaluate(()=>JSON.stringify(strokes)),snap,'strokes identical after Refresh');assert.deepEqual([await px(210,200),await px(100,200),await px(210,280)],before,'pixels identical after Refresh');
+ assert.equal(await page.evaluate(()=>JSON.stringify(strokes)),snap,'strokes identical after Refresh');assert((await fullRepaintDiff())<10,'right after Refresh, the paper matches a full repaint (see-through paint is not drawn solid)');assert.deepEqual([await px(210,200),await px(100,200),await px(210,280)],before,'pixels identical after Refresh');
  assert.deepEqual(await page.evaluate(()=>[window.skPaint.opacity(undefined,'brush'),window.skPaint.opacity(undefined,'flatbrush'),drawTool,window.skPaint.size(undefined,'brush'),window.skPaint.size(undefined,'flatbrush'),document.getElementById('size').value,window.skPaint.penSize()]),[40,60,'flatbrush',10,10,'10',4],'each brush kept its opacity and size, the pens kept theirs (4, set for the pencil outline above), and the brush is still in hand');
 
  // ---- 8. Speed: paint must not slow the app down ----
