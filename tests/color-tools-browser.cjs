@@ -75,7 +75,7 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  assert.equal((await page.locator('#sk-dropper-loupe b').textContent()).toLowerCase(),'#ffffff');await page.mouse.move(st.x+200,st.y+200,{steps:5});await page.mouse.up();assert.equal(await color(),truth,'picks where the finger lifts');
  // Cancel leaves everything alone.
  await page.evaluate(()=>window.skUseColor('#222222'));await startDrop();await page.locator('#sk-dropper-bar button').click();assert.equal(await page.evaluate(()=>window.skDropper.active()),false);assert.equal(await color(),'#222222','Cancel picks nothing');
- // A photo: its colour can be picked (photos sit above ink, as on screen).
+ // A photo: its colour can be picked.
  await page.setInputFiles('input[type=file][accept="image/*"]',{name:'teal.png',mimeType:'image/png',buffer:solidPng(64,64,[20,150,160])});
  await page.waitForFunction(()=>document.querySelectorAll('#objects image').length===1);const im=await box(page.locator('#objects image').first());
  await page.locator('.sk-dock-item[data-tool-name="Pencil"]').click();const n1=await counts();await startDrop();
@@ -84,6 +84,16 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  const diag=await page.evaluate(({x,y})=>{const e=document.elementFromPoint(x,y);return JSON.stringify({hit:e&&(e.tagName+'#'+e.id),note:window.skDropper.note(),cover:document.getElementById('sk-dropper').getBoundingClientRect().toJSON(),errors:0})},{x:im.x+im.width/2,y:im.y+im.height/2});
  await page.touchscreen.tap(im.x+im.width/2,im.y+im.height/2);assert.equal(await page.evaluate(()=>window.skDropper.active()),false,'the touch on the photo was taken by the eyedropper '+diag+' im='+JSON.stringify(im)+' note='+await page.evaluate(()=>window.skDropper.note())+' errs='+errors.join('|'));
  assert(near(await color(),'#1496a0',2),'picked the photo colour: '+await color());assert.deepEqual(await counts(),n1,'the photo was not moved or selected away');
+ // Ink drawn over a photo. The eyedropper picks whatever is on top on screen: with a drawing tool in hand the ink is on top;
+ // in Select / Move the photo is on top.
+ await page.locator('.sk-dock-item[data-tool-name="Ballpoint"]').click();await page.evaluate(()=>{window.skUseColor('#c2185b');const s=document.getElementById('size');s.value=24;s.dispatchEvent(new Event('input',{bubbles:true}))});
+ await drag(im.x-20,im.y+im.height/2,im.x+im.width+20,im.y+im.height/2);const onPhoto=await inkAt(im.x+im.width/2,im.y+im.height/2);assert(near(onPhoto,'#c2185b',40),'ink is on the photo: '+onPhoto);
+ assert.equal(await page.evaluate(()=>+getComputedStyle(document.getElementById('pad')).zIndex>+getComputedStyle(document.getElementById('objects')).zIndex),true,'with a drawing tool, ink is stacked above the photo');
+ await page.locator('.sk-dock-item[data-tool-name="Pencil"]').click();await page.evaluate(()=>window.skUseColor('#222222'));await startDrop();await page.touchscreen.tap(im.x+im.width/2,im.y+im.height/2);
+ assert.equal(await color(),onPhoto,'picked the ink that is on top of the photo: '+await color()+' vs '+onPhoto);
+ await startDrop();await page.touchscreen.tap(im.x+im.width/2,im.y+im.height/4);assert(near(await color(),'#1496a0',2),'beside the ink, still the photo colour: '+await color());
+ assert(near(await page.evaluate(async({x,y})=>{const b=[...document.querySelectorAll('.skpanel[aria-label="Transform"] button')].find(b=>b.textContent.trim()==='Select / Move');b.click();const c=await window.skDropper.colorAt(x,y);return c},{x:im.x+im.width/2,y:im.y+im.height/2}),'#1496a0',2),'in Select / Move the photo is on top, and that is what is picked');
+ await page.evaluate(()=>{document.getElementById('pen').click();strokes.pop();render()});
  // A shape: its colour can be picked.
  await page.evaluate(()=>document.getElementById('clearobjects').click());await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);
  await page.locator('#sk-master-tools').click();await page.getByRole('button',{name:'Open Stickers tool window',exact:true}).click();await page.locator('.skpanel:not([hidden]) button').filter({hasText:'Heart'}).first().click();
@@ -103,9 +113,28 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  assert.equal(await shade.isVisible(),true,'editing a swatch opens the any-colour picker');await shade.locator('.p input').fill('#0a7d5c');await shade.locator('[data-a=use]').click();
  assert.equal(await page.evaluate(()=>window.skPalette()[0]),'#0a7d5c','the swatch changed');assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('sk-palette-v1'))[0]),'#0a7d5c','and is saved');
  await page.locator('#sk-colors-reset').click();
+ // ---- 5. Transform shows the line controls (Line color, Thickness, ...) only while a line is selected ----
+ for(const b of await page.locator('.skpanel:not([hidden]) .sk-palette-title button[aria-label^="Close"]').all())await b.click();
+ const lc=page.locator('#sk-line-controls');await page.locator('#sk-master-tools').click();await page.getByRole('button',{name:'Open Transform tool window',exact:true}).click();
+ assert.equal(await page.locator('.skpanel[aria-label="Transform"]').isVisible(),true);assert.equal(await lc.isVisible(),false,'no Line color with nothing selected');
+ await page.locator('.skpanel[aria-label="Transform"] .sk-palette-title button[aria-label^="Close"]').click();
+ await page.locator('#sk-master-tools').click();await page.locator('.sk-master-menu button').filter({hasText:/^\s*Line\s*$/}).first().click();await drag(st.x+80,st.y+600,st.x+320,st.y+600);
+ await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===1);
+ await page.locator('#sk-master-tools').click();await page.getByRole('button',{name:'Open Transform tool window',exact:true}).click();
+ await page.evaluate(()=>[...document.querySelectorAll('.skpanel[aria-label="Transform"] button')].find(b=>b.textContent.trim()==='Select / Move').click());
+ const tp=await box(page.locator('.skpanel[aria-label="Transform"]'));const lineBox=await box(page.locator('#objects g[data-o]:not(.sk-handle)').first());
+ // the Transform window may sit over the line: move it out of the way by its title bar, then touch the line
+ if(tp.y<lineBox.y+lineBox.height+10&&tp.y+tp.height>lineBox.y-10){const tb=await box(page.locator('.skpanel[aria-label="Transform"] .sk-palette-title'));await drag(tb.x+40,tb.y+12,tb.x+40,tb.y+12-(tp.y+tp.height-lineBox.y+60))}
+ await page.touchscreen.tap(lineBox.x+lineBox.width/2,lineBox.y+lineBox.height/2);await page.waitForTimeout(150);
+ assert.equal(await lc.isVisible(),true,'Line color and the other line controls show for a selected line');assert.equal(await page.locator('#lcolor').isVisible(),true);
+ // With a drawing tool in hand they are put away (the Transform window is then about the brush or pen), and they come back with Select / Move.
+ await page.evaluate(()=>document.getElementById('pen').click());assert.equal(await lc.isVisible(),false,'put away while a drawing tool is in hand');
+ await page.evaluate(()=>[...document.querySelectorAll('.skpanel[aria-label="Transform"] button')].find(b=>b.textContent.trim()==='Select / Move').click());assert.equal(await lc.isVisible(),true,'back with Select / Move: the line is still selected');
+ await page.evaluate(()=>document.getElementById('clearobjects').click());await page.waitForFunction(()=>document.querySelectorAll('#objects g[data-o]:not(.sk-handle)').length===0);
+ await page.locator('#sk-master-tools').click();await page.getByRole('button',{name:'Open Transform tool window',exact:true}).click();assert.equal(await lc.isVisible(),false,'and gone once the line is gone');
  assert.deepEqual(errors,[],'no script errors: '+errors.join(' | '));
  const notes=await page.evaluate(()=>window.skDropper.notes());if(notes.length)console.log(name+': eyedropper fell back to ink-only '+notes.length+' time(s): '+notes.join(' | '));
- console.log(name+': PASS colour tools (own any-colour picker, movable popup, eyedropper on ink/photo/shape/zoom, colour box editing)');
+ console.log(name+': PASS colour tools (own any-colour picker, movable popup, eyedropper on ink/photo/ink-over-photo/shape/zoom, colour box editing, line controls only for a line)');
  }finally{await browser.close()}}
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
  try{for(const [name,engine] of [['chromium',chromium],['webkit',webkit]])await run(engine,name,url)}finally{server.close()}
