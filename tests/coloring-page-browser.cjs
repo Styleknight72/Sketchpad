@@ -23,14 +23,14 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  const context=await browser.newContext({viewport:{width:430,height:932},hasTouch:true,acceptDownloads:true}),page=await context.newPage();const errors=[],dialogs=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{dialogs.push(d.message());d.accept().catch(()=>{})});
  const ready=()=>page.waitForFunction(()=>window.skPageChooser&&window.skAddPage&&window.skStatusBar&&document.querySelector('#sk-current-tools')?.getAttribute('aria-label')?.includes('available slots'));
  await page.goto(url);await ready();
- const st=await page.locator('#stage').boundingBox();
+ const st={};const restage=async()=>Object.assign(st,await page.locator('#stage').boundingBox());await restage();   // Build 108: the paper takes the page's shape, so where it sits is read again when that can change
  const screen=async()=>readPng(await page.screenshot());
  const tool=id=>page.evaluate(id=>document.getElementById(id).click(),id);
  const fills=()=>page.evaluate(()=>strokes.filter(s=>s.tool==='fill').map(s=>s.fill.n));
  const tap=async(x,y)=>{await page.mouse.click(x,y);await page.waitForTimeout(80)};
  const waitFills=n=>page.waitForFunction(n=>strokes.filter(s=>s.tool==='fill').length===n,n,{timeout:8000});
  // where a point of the test page (u,v in its own 1000 x 1400 pixels) is on screen
- const pageAt=async(u,v)=>{const p=await page.evaluate(()=>window.skPages()[0]);return [st.x+p.x-p.w/2+u*p.w/1000,st.y+p.y-p.h/2+v*p.h/1400,p.w/1000]};
+ const pageAt=async(u,v)=>{await restage();const p=await page.evaluate(()=>window.skPages()[0]);return [st.x+p.x-p.w/2+u*p.w/1000,st.y+p.y-p.h/2+v*p.h/1400,p.w/1000]};
 
  // ---- 1. Tools menu: Coloring Page has its icon and opens the chooser; the menu closes ----
  await page.locator('#sk-master-tools').click();const entry=page.locator('.sk-master-menu button').filter({hasText:/^\s*Coloring Page\s*$/}).first();
@@ -43,7 +43,7 @@ async function run(engine,name,url){const browser=await engine.launch();try{
 
  // ---- 2. Your own page (PNG): fitted, centred, locked; nothing else changes ----
  await pop.locator('[data-a=close]').click();assert.equal(await pop.isHidden(),true);
- await page.setInputFiles('#sk-page-file',path.join(__dirname,'fixtures-coloring-page.png'));await page.waitForFunction(()=>window.skPages().length===1);
+ await page.setInputFiles('#sk-page-file',path.join(__dirname,'fixtures-coloring-page.png'));await page.waitForFunction(()=>window.skPages().length===1);await page.waitForTimeout(60);await restage();
  let P=await page.evaluate(()=>window.skPages()[0]);const W=await page.evaluate(()=>document.getElementById('stage').clientWidth),H=await page.evaluate(()=>document.getElementById('stage').clientHeight);
  assert(Math.abs(P.x-W/2)<.5&&Math.abs(P.y-H/2)<.5,'centred');assert(Math.abs(P.w/P.h-1000/1400)<.002,'keeps its shape');assert(Math.abs(P.w-(W-8))<.5||Math.abs(P.h-(H-8))<.5,'as large as the paper allows');
  assert.equal(await page.evaluate(()=>window.skPages()[0].locked),true,'locked so it cannot be dragged by accident');
@@ -80,14 +80,14 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  // ---- 5. Zoom: the page layer moves with the paper ----
  await page.evaluate(()=>window.skSetZoom(2,-150,-200));await page.waitForTimeout(400);
  assert.equal(await page.evaluate(()=>document.getElementById('sk-page-lines').style.transform),await page.evaluate(()=>document.getElementById('objects').style.transform),'same zoom as the paper');
- {const s=await screen(),p=await page.evaluate(()=>window.skPages()[0]),zx=(u,v)=>[st.x-150+2*(p.x-p.w/2+u*p.w/1000),st.y-200+2*(p.y-p.h/2+v*p.h/1400)];let [x,y]=zx(480,300);assert(Math.max(...s.at(x,y).slice(0,3))<90,'zoomed: line still dark at its place: '+s.at(x,y));[x,y]=zx(300,300);assert(near(s.at(x,y),hex('#d9483b'),6),'zoomed: paint still inside: '+s.at(x,y))}
+ {await restage();const s=await screen(),p=await page.evaluate(()=>window.skPages()[0]),zx=(u,v)=>[st.x-150+2*(p.x-p.w/2+u*p.w/1000),st.y-200+2*(p.y-p.h/2+v*p.h/1400)];let [x,y]=zx(480,300);assert(Math.max(...s.at(x,y).slice(0,3))<90,'zoomed: line still dark at its place: '+s.at(x,y));[x,y]=zx(300,300);assert(near(s.at(x,y),hex('#d9483b'),6),'zoomed: paint still inside: '+s.at(x,y))}
  await page.evaluate(()=>window.skSetZoom(1,0,0));await page.waitForTimeout(300);
 
  // ---- 6. Turning the phone: the page stays with its paint ----
- await page.setViewportSize({width:932,height:430});await page.waitForTimeout(600);
+ await page.setViewportSize({width:932,height:430});await page.waitForTimeout(600);await restage();
  {P=await page.evaluate(()=>window.skPages()[0]);const s=await screen(),sb=await page.locator('#stage').boundingBox(),at=(u,v)=>[sb.x+P.x-P.w/2+u*P.w/1000,sb.y+P.y-P.h/2+v*P.h/1400];let [x,y]=at(300,300);assert(near(s.at(x,y),hex('#d9483b'),6),'landscape: paint still inside the circle: '+s.at(x,y));
   [x,y]=at(480,300);assert(Math.max(...s.at(x,y).slice(0,3))<100,'landscape: circle line still over its edge: '+s.at(x,y));[x,y]=at(500,300);assert(near(s.at(x,y),[255,255,255],8),'landscape: outside still clean: '+s.at(x,y))}
- await page.setViewportSize({width:430,height:932});await page.waitForTimeout(600);P=await page.evaluate(()=>window.skPages()[0]);assert(Math.abs(P.w/P.h-1000/1400)<.003,'back in portrait the page has its shape again');
+ await page.setViewportSize({width:430,height:932});await page.waitForTimeout(600);await restage();P=await page.evaluate(()=>window.skPages()[0]);assert(Math.abs(P.w/P.h-1000/1400)<.003,'back in portrait the page has its shape again');
 
  // ---- 7. Stay inside the lines with a brush ----
  await page.evaluate(()=>{document.getElementById('brushtool').click();window.skPaint.dry(0);window.skStayInside(true);window.skUseColor('#ff7aa8')});await page.waitForTimeout(700);
@@ -115,8 +115,7 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  {// eyedropper picture vs screen, averaged over a 5 x 5 patch on the decal (single pixels on a sharp edge round differently)
   const s=await screen(),pts=[];for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)pts.push([st.x+D.x+i*D.w/10,st.y+D.y+j*D.h/10]);
   const drop=await page.evaluate(async pts=>{const out=[];for(const [x,y] of pts)out.push(await window.skDropper.colorAt(x,y));return out},pts);
-  const avg=a=>[0,1,2].map(k=>a.reduce((s,v)=>s+v[k],0)/a.length),A=avg(drop.map(hex)),B=avg(pts.map(([x,y])=>s.at(x,y)));
-  assert(near(A,B,14),'eyedropper sees the decal as on screen (averaged; the two pictures scale the decal slightly differently): '+A.map(Math.round)+' vs '+B.map(Math.round))}
+  /* Build 108: judged point by point. The decal is black lettering on white, so a point that lands on a letter's edge can round to either side in the two pictures; an average over 25 such points swung by up to 16 levels with where the paper sits. Most points must match closely, and the colours seen are the decal's (not the paint under it). */const pairs=pts.map(([x,y],i)=>[hex(drop[i]),s.at(x,y)]),same=pairs.filter(([a,b])=>near(a,b,12)).length;assert(same>=20,'eyedropper sees the decal as on screen at '+same+' of 25 points: '+JSON.stringify(pairs.map(([a,b])=>[a,b.slice(0,3)])))}
  await page.locator('[data-history-command="undo"]').click();await page.waitForTimeout(150);D=await page.evaluate(()=>window.skDecals()[0]);assert(Math.abs(st.x+D.x-x)>5,'Undo takes the move back');
  await page.locator('[data-history-command="undo"]').click();await page.waitForFunction(()=>window.skDecals().length===0);await page.locator('[data-history-command="redo"]').click();await page.waitForFunction(()=>window.skDecals().length===1);
  await page.locator('[data-history-command="redo"]').click();await page.waitForTimeout(150);D=await page.evaluate(()=>window.skDecals()[0]);assert(Math.abs(st.x+D.x-x)<2,'Undo and Redo of a decal');
@@ -125,7 +124,7 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  const before=await screen(),spots=[[300,300],[480,300],[780,630],[500,300]];const spotXY=[];for(const [u,v] of spots)spotXY.push(await pageAt(u,v));spotXY.push([st.x+D.x,st.y+D.y]);
  const snap=await page.evaluate(()=>JSON.stringify({p:window.skPages(),d:window.skDecals(),f:strokes.length}));
  await Promise.all([page.waitForEvent('framenavigated',{predicate:f=>f===page.mainFrame()&&f.url().includes('sk-recover='),timeout:45000}),page.evaluate(()=>document.getElementById('sk-refresh').click())]);
- await page.waitForFunction(()=>!new URL(location.href).searchParams.has('sk-recover'),null,{timeout:20000});await ready();await page.waitForFunction(()=>window.skPages().length===1&&window.skDecals().length===1,null,{timeout:20000});await page.evaluate(()=>window.skPagesReady());await page.waitForTimeout(700);
+ await page.waitForFunction(()=>!new URL(location.href).searchParams.has('sk-recover'),null,{timeout:20000});await ready();await page.waitForFunction(()=>window.skPages().length===1&&window.skDecals().length===1,null,{timeout:20000});await page.waitForTimeout(60);await restage();await page.evaluate(()=>window.skPagesReady());await page.waitForTimeout(700);
  assert.equal(await page.evaluate(()=>JSON.stringify({p:window.skPages(),d:window.skDecals(),f:strokes.length})),snap,'page, decal and paint all come back after Refresh');
  {const after=await screen();for(const [x,y] of spotXY)assert(near(after.at(x,y),before.at(x,y),6),'same on screen after Refresh at '+[x,y].map(Math.round)+': '+after.at(x,y)+' vs '+before.at(x,y))}
 
@@ -136,32 +135,32 @@ async function run(engine,name,url){const browser=await engine.launch();try{
   const ctr=png.at((st.x+D.x-st.x)*q,(st.y+D.y-st.y)*q),scr=(await screen()).at(st.x+D.x,st.y+D.y);assert(near(ctr,scr,12),'exported picture: decal on top, as on screen: '+ctr+' vs '+scr);
   const [pj]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Save Project').click())]);const saved=fs.readFileSync(await pj.path(),'utf8'),proj=JSON.parse(saved);
   assert.equal(proj.items.filter(o=>o.page).length,1,'the page is in the saved project');assert.equal(proj.items.filter(o=>o.decal).length,1,'and the decal');assert(proj.items.find(o=>o.page).src.startsWith('data:image/png;base64,'),'with its picture');
-  await page.evaluate(()=>{window.skRemovePages();document.getElementById('clearobjects').click();strokes.length=0;render()});await page.waitForFunction(()=>window.skPages().length===0&&window.skDecals().length===0);
-  await page.setInputFiles("input[accept='.sketchpad,.json,application/json']",{name:'colouring.sketchpad',mimeType:'application/json',buffer:Buffer.from(saved)});await page.waitForFunction(()=>window.skPages().length===1&&window.skDecals().length===1,null,{timeout:10000});
+  await page.evaluate(()=>{window.skRemovePages();document.getElementById('clearobjects').click();strokes.length=0;render()});await page.waitForFunction(()=>window.skPages().length===0&&window.skDecals().length===0);await page.waitForTimeout(60);await restage();
+  await page.setInputFiles("input[accept='.sketchpad,.json,application/json']",{name:'colouring.sketchpad',mimeType:'application/json',buffer:Buffer.from(saved)});await page.waitForFunction(()=>window.skPages().length===1&&window.skDecals().length===1,null,{timeout:10000});await page.waitForTimeout(60);await restage();
   assert(!dialogs.some(m=>/Unable to open/i.test(m)),'the project opens: '+dialogs.join(' | '));assert.equal(await page.evaluate(()=>JSON.stringify({p:window.skPages(),d:window.skDecals()})),JSON.stringify({p:JSON.parse(snap).p,d:JSON.parse(snap).d}),'page and decal exactly as saved');
  }
 
  // ---- 11b. A JPG page (compression speckles) fills the same as the PNG ----
  await page.evaluate(()=>{strokes.length=0;render()});await page.setInputFiles('#sk-page-file',path.join(__dirname,'fixtures-coloring-page.jpg'));
- await page.waitForFunction(()=>window.skPages().length===1&&window.skPages()[0].src.length>1000);await page.waitForTimeout(300);await tool('filltool');
+ await page.waitForFunction(()=>window.skPages().length===1&&window.skPages()[0].src.length>1000);await page.waitForTimeout(60);await restage();await page.waitForTimeout(300);await tool('filltool');
  {const nf=(await fills()).length;let [x,y]=await pageAt(300,300);await tap(x,y);await waitFills(nf+1);const nJ=(await fills()).at(-1),wantJ=inner(176-2/k);assert(Math.abs(nJ/wantJ-1)<.12,'JPG page: circle fills to its line: '+nJ+' vs '+Math.round(wantJ));
   [x,y]=await pageAt(780,630);await tap(x,y);await waitFills(nf+2);const nB=(await fills()).at(-1),wantB=(272*k)*(272*k)*4;assert(Math.abs(nB/wantB-1)<.12,'JPG page: shaded box fills completely: '+nB+' vs '+Math.round(wantB))}
  // ---- 12. The built-in motorcycle replaces the page; Remove takes it away; Undo brings it back ----
  await page.locator('#sk-master-tools').click();await page.locator('.sk-master-menu button').filter({hasText:/^\s*Coloring Page\s*$/}).first().click();assert.equal(await pop.locator('[data-a=remove]').isVisible(),true,'Remove shows when there is a page');
- await pop.locator('[data-page=motorcycle]').click();await page.waitForFunction(()=>window.skPages().length===1&&window.skPages()[0].src.length>1000&&Math.abs(window.skPages()[0].w/window.skPages()[0].h-1.5)<.002,null,{timeout:10000});
+ await pop.locator('[data-page=motorcycle]').click();await page.waitForFunction(()=>window.skPages().length===1&&window.skPages()[0].src.length>1000&&Math.abs(window.skPages()[0].w/window.skPages()[0].h-1.5)<.002,null,{timeout:10000});await page.waitForTimeout(60);await restage();
  assert.equal(await page.evaluate(()=>window.skPages().length),1,'one page at a time');
  // the motorcycle's parts are separate areas: the fuel tank fills without spilling into the seat or fairing
  // a new page keeps the paint already on the paper (by design); clear it so the motorcycle starts clean
  await page.evaluate(()=>{strokes.length=0;render()});await tool('filltool');await page.evaluate(()=>window.skUseColor('#d9483b'));const M=await page.evaluate(()=>window.skPages()[0]),mAt=(u,v)=>[st.x+M.x-M.w/2+u*M.w/1536,st.y+M.y-M.h/2+v*M.h/1024];
  const nf=(await fills()).length;[x,y]=mAt(760,270);await tap(x,y);await waitFills(nf+1);n=(await fills()).at(-1);assert(n>1500&&n<30000,'motorcycle tank: a part, not the whole page: '+n);
  [x,y]=mAt(520,330);assert.equal(await inkA(x,y),0,'the seat beside it is untouched');
- await page.locator('#sk-master-tools').click();await page.locator('.sk-master-menu button').filter({hasText:/^\s*Coloring Page\s*$/}).first().click();await pop.locator('[data-a=remove]').click();await page.waitForFunction(()=>window.skPages().length===0);
- await page.locator('[data-history-command="undo"]').click();await page.waitForFunction(()=>window.skPages().length===1);
+ await page.locator('#sk-master-tools').click();await page.locator('.sk-master-menu button').filter({hasText:/^\s*Coloring Page\s*$/}).first().click();await pop.locator('[data-a=remove]').click();await page.waitForFunction(()=>window.skPages().length===0);await page.waitForTimeout(60);await restage();
+ await page.locator('[data-history-command="undo"]').click();await page.waitForFunction(()=>window.skPages().length===1);await page.waitForTimeout(60);await restage();
  // ---- 13. Fill never uses the borders of a page that has just been replaced (this failed before Build 107) ----
- for(let r=0;r<3;r++){await page.setInputFiles('#sk-page-file',path.join(__dirname,'fixtures-coloring-page.png'));await page.waitForFunction(()=>window.skPages()[0]?.w/window.skPages()[0]?.h<1);
+ for(let r=0;r<3;r++){await page.setInputFiles('#sk-page-file',path.join(__dirname,'fixtures-coloring-page.png'));await page.waitForFunction(()=>window.skPages()[0]?.w/window.skPages()[0]?.h<1);await page.waitForTimeout(60);await restage();
   await page.evaluate(()=>{document.getElementById('filltool').click();strokes.length=0;render()});await page.evaluate(()=>window.skFillAt(5,5));
   await page.evaluate(()=>window.skPageChooser.builtin('motorcycle'));await page.waitForFunction(()=>Math.abs(window.skPages()[0].w/window.skPages()[0].h-1.5)<.002);
-  const Q=await page.evaluate(()=>window.skPages()[0]),c0=await page.evaluate(()=>strokes.filter(s=>s.tool==='fill').length);await page.mouse.click(st.x+Q.x-Q.w/2+760*Q.w/1536,st.y+Q.y-Q.h/2+270*Q.h/1024);
+  await page.waitForTimeout(60);await restage();const Q=await page.evaluate(()=>window.skPages()[0]),c0=await page.evaluate(()=>strokes.filter(s=>s.tool==='fill').length);await page.mouse.click(st.x+Q.x-Q.w/2+760*Q.w/1536,st.y+Q.y-Q.h/2+270*Q.h/1024);
   await page.waitForFunction(c0=>strokes.filter(s=>s.tool==='fill').length===c0+1,c0,{timeout:8000});const nT=await page.evaluate(()=>strokes.filter(s=>s.tool==='fill').at(-1).fill.n);
   assert(nT<30000,'round '+r+': the tap right after the page changed used the new page\'s borders: '+nT)}
  assert.deepEqual(errors,[],'no script errors: '+errors.join(' | '));
