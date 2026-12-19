@@ -8,7 +8,7 @@ const files={'/':'index.html','/index.html':'index.html','/sw.js':'sw.js','/mani
 const types={'.html':'text/html','.js':'application/javascript','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png'};
 const server=http.createServer((req,res)=>{const name=files[new URL(req.url,'http://localhost').pathname];if(!name){res.writeHead(404).end();return}res.writeHead(200,{'Content-Type':types[path.extname(name)],'Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(root,name)))});
 async function run(engine,name,url){const browser=await engine.launch();try{
- const context=await browser.newContext({viewport:{width:430,height:932},hasTouch:true}),page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ const context=await browser.newContext({viewport:{width:430,height:932},hasTouch:true}),page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept().catch(()=>{}));
  await page.goto(url);await page.waitForFunction(()=>window.skStatusBar&&window.skPaint&&document.querySelector('#sk-current-tools')?.getAttribute('aria-label')?.includes('available slots'));
  const text=async()=>{await page.waitForTimeout(60);return page.evaluate(()=>window.skStatusBar.text())},zoom=async()=>{await page.waitForTimeout(60);return page.evaluate(()=>window.skStatusBar.zoom())};
  const pick=async n=>{await page.locator('#sk-master-tools').click();await page.locator('.sk-master-menu button').filter({hasText:new RegExp('^\\s*'+n+'\\s*$')}).first().click()};

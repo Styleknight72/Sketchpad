@@ -31,7 +31,7 @@ async function run(engine,url){
    assert.equal(await cold.evaluate(()=>{const root=document.documentElement,edge=document.querySelector('#sk-status-edge'),bar=document.querySelector('.sk-master-toolbar');return root.classList.contains('sk-ios-standalone')&&!root.classList.contains('sk-rotated')&&parseFloat(getComputedStyle(document.body).paddingTop)===0&&bar.getBoundingClientRect().top===0&&getComputedStyle(edge).position==='fixed'&&getComputedStyle(edge).pointerEvents==='none'}),true,'cold launch must not duplicate native top clearance');
   }finally{await cold.close()}
   const page=await browser.newPage({viewport:{width:430,height:932},hasTouch:true,deviceScaleFactor:3,isMobile:true});
-  const errors=[],dialogs=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{dialogs.push(d.message());await d.accept()});
+  const errors=[],dialogs=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{dialogs.push(d.message());await d.accept().catch(()=>{})});
   await page.addInitScript(()=>{
    const trace=[];window.__skTrace=(kind,data={})=>{trace.push({kind,t:Math.round(performance.now()),...data});if(trace.length>240)trace.shift()};window.__skTraceBuffer=trace;
    const describe=el=>el?.closest?.('button')?.getAttribute('aria-label')||el?.id||el?.tagName||null;

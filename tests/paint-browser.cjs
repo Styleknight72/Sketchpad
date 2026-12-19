@@ -11,7 +11,7 @@ const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const over=(top,a,under=[255,255,255])=>top.map((v,i)=>v*a+under[i]*(1-a));           // one coat of paint at opacity a over a colour
 const close=(got,want,tol)=>got.slice(0,3).every((v,i)=>Math.abs(v-want[i])<=tol);
 async function run(engine,name,url){const browser=await engine.launch();try{
- const context=await browser.newContext({viewport:{width:430,height:932},hasTouch:true}),page=await context.newPage();const errors=[],dialogs=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{dialogs.push(d.message());d.accept()});
+ const context=await browser.newContext({viewport:{width:430,height:932},hasTouch:true}),page=await context.newPage();const errors=[],dialogs=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{dialogs.push(d.message());d.accept().catch(()=>{})});
  const ready=()=>page.waitForFunction(()=>window.skPaint&&window.skUseColor&&document.querySelector('#sk-current-tools')?.getAttribute('aria-label')?.includes('available slots'));
  await page.goto(url);await ready();
  const pick=async n=>{await page.locator('#sk-master-tools').click();await page.locator('.sk-master-menu button').filter({hasText:new RegExp('^\\s*'+n+'\\s*$')}).first().click()};
