@@ -23,3 +23,5 @@ jobs:
       - run: node tests/toolbar-tidy-browser.cjs
       - run: node tests/color-tools-browser.cjs
       - run: node tests/paint-browser.cjs
+      - run: node tests/status-bar-browser.cjs
+      - run: node tests/refresh-paint-race-browser.cjs

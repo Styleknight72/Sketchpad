@@ -14,7 +14,7 @@ function solidPng(w,h,[r,g,b]){const crc=buf=>{let c,n=~0;for(const v of buf){c=
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',zlib.deflateSync(Buffer.concat(Array(h).fill(row)))),chunk('IEND',Buffer.alloc(0))])}
 const near=(a,b,tol=3)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const x=p(a),y=p(b);return x.every((v,i)=>Math.abs(v-y[i])<=tol)};
 async function run(engine,name,url){const browser=await engine.launch();try{
- const context=await browser.newContext({viewport:{width:430,height:932},hasTouch:true}),page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ const context=await browser.newContext({viewport:{width:430,height:932},hasTouch:true}),page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept().catch(()=>{}));
  await page.goto(url);await page.waitForFunction(()=>window.skShade&&window.skDropper&&window.skColorPop&&window.skUseColor);
  const color=()=>page.evaluate(()=>document.getElementById('color').value),chip=page.locator('#sk-color-chip'),pop=page.locator('#sk-color-pop'),shade=page.locator('#sk-shade');
  const box=async l=>{const r=await l.boundingBox();assert(r,'visible');return r};

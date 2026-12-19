@@ -1,6 +1,6 @@
 # StyleKnight SketchPad — Handoff
 
-_Last updated: December 17, 2026 · Live build: **105**_
+_Last updated: December 17, 2026 · Live build: **106**_
 
 **Live app (the one and only Home Screen address):** https://styleknight72.github.io/Sketchpad/
 **Repo:** `Styleknight72/Sketchpad` · default branch `main` · served by GitHub Pages from the root of `main`.
@@ -58,19 +58,21 @@ All tests are in `tests/`:
 | `toolbar-tidy-browser.cjs` | Chromium + WebKit: measured toolbar gaps, centred colour dot, Undo/Redo size and touch area, Eraser bar, own colour per tool, at 8 screen sizes |
 | `color-tools-browser.cjs` | Chromium + WebKit: any-colour picker (touch, drag, typed code, Cancel), movable popup and picker, eyedropper on ink/photo/sticker/zoomed view, colour box editing |
 | `paint-browser.cjs` | Chromium + WebKit: brush tools in menu/dock, taper widths, flat-brush thin/broad, opacity coat maths, undo/redo/eraser/stay-inside/rotation, eyedropper, Refresh, live-stroke speed and stability on a 2,000-point stroke, 300-stroke busy painting. `ENGINE=webkit` runs one engine |
+| `status-bar-browser.cjs` | Chromium + WebKit: status bar position (under the paper, no overlap), every tool's text, selection name/size/turn/Locked, zoom, takes no touch, 5 screen sizes |
+| `refresh-paint-race-browser.cjs` | Chromium + WebKit: Refresh with see-through paint when the restore finishes before the paint code loads (forced) |
 | `performance-stability-browser.cjs` | Chromium + WebKit: about 45 checks covering every feature from Builds 68–99 (photos, ink cache, windows, handles, stickers, zoom, quick bar, install card, lines, snapping, splitting, curves, line Transform, coloring, Fill, colour button) |
 
 Run them locally:
 ```
 npm install --no-save playwright && npx playwright install chromium webkit
 node tests/stability-regression.cjs && node tests/adaptive-dock-regression.cjs
-node tests/adaptive-dock-browser.cjs && node tests/performance-stability-browser.cjs && node tests/toolbar-tidy-browser.cjs && node tests/color-tools-browser.cjs && node tests/paint-browser.cjs
+node tests/adaptive-dock-browser.cjs && node tests/performance-stability-browser.cjs && node tests/toolbar-tidy-browser.cjs && node tests/color-tools-browser.cjs && node tests/paint-browser.cjs && node tests/status-bar-browser.cjs && node tests/refresh-paint-race-browser.cjs
 ```
-CI runs the same seven on every push to an `experiment/**` branch (`.github/workflows/experimental-browser-regression.yml`).
+CI runs the same nine on every push to an `experiment/**` branch (`.github/workflows/experimental-browser-regression.yml`).
 
 Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves`, `skCurveCtrl`, `skLineJoints`, `skLineTool`,
 `skSplitLines`, `skSetZoom`, `skView`, `skMakeEditable`, `skSmoothJoin`, `skPalette`, `skUseColor`, `skSharedColor`,
-`skStayInside`, `skFillAt`, `skShowInstallGuide`, `skToolbarBalance`, `skShade`, `skDropper`, `skColorPop`, `skPaint`.
+`skStayInside`, `skFillAt`, `skShowInstallGuide`, `skToolbarBalance`, `skShade`, `skDropper`, `skColorPop`, `skPaint`, `skSelection`, `skStatusBar`.
 
 ## 4. Code map (inside `index.html`)
 
@@ -95,7 +97,7 @@ Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves
   Adding a paint tool: add it to `inkColors`, `penNames`, `penIds`, the tool button list and its glyph, the Tools menu section and `instrumentByName`, the size multiplier in `c.onpointerdown`, and `PAINT`/`stamps` in the Build 102 script. Keep "settled" stamps truly unchangeable (the test checks), keep `draw(from,to)` in fixed groups of `BATCH`, and give each tool a `trace()` that is one same-wound shape (no separate outline stroke), so a stroke of up to `DIRECT` stamps is filled once with no spare sheet. That single fill is what keeps Undo fast: repainting 301 paint strokes went from 239 ms to 14 ms in Chromium. Dry hairs are drawn as one outline per unbroken run (`ribbon()`), not a quad per step: 0.2 ms a stroke instead of 1 ms. A hair's load may depend only on distance along the stroke, never on the stroke's final length.
   Speed facts measured in 102 (Playwright, 430x932): a frame of a 2,000-point brush stroke costs about 1-1.6 ms in Chromium and 4-5 ms in WebKit; repainting the whole stroke costs 14-37 ms in Chromium. Playwright's WebKit can differ by one edge pixel between repaints of many see-through coats; the paint test's tolerance is written around that measurement.
 - **Layer order depends on the mode:** `setmode('draw')` puts `#pad` (ink) above `#objects`; object mode puts `#objects` above. Anything that composes a picture of the paper must check, as the eyedropper does. `html.sk-draw-mode` is set while a drawing tool is in hand.
-- **Open questions (not fixed, not reproducible in the test engines):** the navy band at the bottom of Steve's iPhone screen is about 59 pt where the home-indicator safe area is 34 pt; cause unknown. Tapping empty paper in Select / Move does not deselect (by design or oversight, unconfirmed). A dry Flat brush stroke can show a small notch at its starting corner.
+- **Open questions (not fixed, not reproducible in the test engines):** the navy band at the bottom of Steve's iPhone screen is 59 pt, exactly the status-bar (top) inset, so the page is coming up 59 pt short of the screen in his home-screen app. Build 106 puts the status bar in the layout just above it (same navy, so they read as one) and does not add the home-indicator room twice (`--sk-foot-pad` = safe bottom less the measured gap). Reclaiming the 59 pt needs a measurement from his phone: Actions diagnostics now print screen size, innerHeight and the gap. Tapping empty paper in Select / Move does not deselect (by design or oversight, unconfirmed). A dry Flat brush stroke can show a small notch at its starting corner.
 - **Later scripts** (near the end of the file): pinch zoom, install card, Fill/Stay-inside, colour button, then the brand theme `<style>`.
 - **Saved settings (localStorage):** `sk-current-tools-v1`, `sk-current-tools-recency-v1`, `sk-current-tool-last-v1`,
   `sk-drawing-preferences-v1`, `sk-palette-v1`, `sk-recent-colors-v1`, `sk-shared-color-v1`, `sk-stay-inside-v1`, `sk-line-split-v1`,
@@ -130,6 +132,7 @@ Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves
 | 103 | **Brushes that look and handle like brushes** (Steve, Dec 18: "looks like I'm writing with a pencil or pen", and he looked for brush thickness under Transform). Each brush owns its Size (defaults 14 and 12; pens keep theirs, `penSize`); **Dry brush** 0-100% lays the stroke as hairs that run short of paint (`s.dry`); a **Brush settings** block (Size, Paint opacity, Dry brush, sample stroke) shows in the Colors box, Drawing window and Transform window while a brush is in hand. Settings key `sk-paint-settings-v1`. Also fixes the Flat brush's side directions (102 drew its edge slightly rough) |
 | 104 | Two fixes. The eyedropper now follows the on-screen stacking (ink is above shapes/photos in draw mode, below them in Select / Move; before, shapes always won, so ink drawn over a photo could not be picked). Transform's line controls (`#sk-line-controls`) show only for a selected line and are put away while a drawing tool is in hand (an inline `display:grid` had kept them always visible) |
 | 105 | **Brush and Transform work together** (Steve, Dec 18: "not working seamlessly"). Opening Transform used to switch to Select / Move, so the brush stopped painting while its settings still showed, and Transform took the brush's toolbar slot. Now a brush is "in hand" only in drawing mode (`skPaint.inHand()`, `html.sk-brush-in-hand`); opening Transform with a brush in hand stays in drawing mode, keeps the brush on the toolbar, and shows only Brush settings plus Select / Move; Select / Move puts the brush down everywhere |
+| 106 | **Status bar** (`#sk-statusbar`, Steve, Dec 18: use the bottom blue area to show the active tool and what's selected). One line under the paper: tool, colour dot, size (thickness for line tools), a brush's opacity and dryness, "Inside the lines"; in Select / Move the selection's name, size or length, turn, Locked; zoom on the right. Report only, `pointer-events:none`. Listens for `sk-status` (fired by the object layer's render/select, zoom, brush settings, Stay inside) and `sk-drawing-state`. New hook `window.skSelection()`. Diagnostics now include screen size and the bottom-gap measurement. Also: the dry Flat brush's hair load is squared, so it streaks as clearly as the Round brush (it was covering about 90% at Dry 80%; now about 75%); the paint test measures dryness at five stroke positions. **Bug fix (present in 102-105):** Refresh restores the drawing in an async step that can finish before the Build 102 paint script runs; the pen painter then drew the brush strokes solid and the ink cache kept that picture. The paint script now drops the cache and redraws when it loads (`inkCacheList=null;render()`). `tests/refresh-paint-race-browser.cjs` forces that order (a 1 s hold before the paint script, status bar removed) and fails without the fix |
 
 ## 6. Known limits (intended, told to Steve)
 
