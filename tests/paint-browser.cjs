@@ -150,9 +150,29 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  await page.locator('#sk-master-tools').click();await page.getByRole('button',{name:'Open Transform tool window',exact:true}).click();const tblk=page.locator('.skpanel[aria-label="Transform"] .sk-brush-block');
  assert.equal(await tblk.isVisible(),true,'Brush settings show in the Transform window while a brush is in hand');await page.waitForTimeout(100);assert(await inked(tblk.locator('canvas.sample'))>500,'with a sample stroke');
  await tblk.locator('[data-f=size] input').evaluate(el=>{el.value='16';el.dispatchEvent(new Event('input',{bubbles:true}))});assert.equal(await page.evaluate(()=>window.skPaint.size()),16);assert.equal(await page.evaluate(()=>drawTool),'brush','the brush is still in hand');
+ // Brush and Transform work together (Build 105). Opening Transform with a brush in hand does not put the brush down:
+ // the app stays in drawing mode, the brush keeps its place on the toolbar, the window is just the brush settings, and painting goes on.
+ const tpanel=page.locator('.skpanel[aria-label="Transform"]'),inkMode=()=>page.evaluate(()=>+getComputedStyle(document.getElementById('pad')).zIndex>+getComputedStyle(document.getElementById('objects')).zIndex);
+ assert.equal(await page.evaluate(()=>window.skPaint.inHand()),true,'brush in hand with Transform open');assert.equal(await inkMode(),true,'still in drawing mode');
+ assert.equal(await page.locator('.sk-dock-item[data-tool-name="Round brush"]').getAttribute('data-drawing-active'),'true','the brush is still the active tool on the toolbar');
+ assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.skpanel[aria-label="Transform"] .sk-window-body>*')].filter(e=>getComputedStyle(e).display!=='none').map(e=>e.textContent.trim())),['Select / Move'],'the window shows only the brush settings and Select / Move');
+ const th=(await tpanel.boundingBox()).height;assert(th<420,'the window is compact, leaving room to paint: '+th+' px tall');
+ let nS=await page.evaluate(()=>strokes.length);await draw(line(40,720,380,720),6);
+ assert.deepEqual(await page.evaluate(()=>[strokes.length,strokes.at(-1).tool,strokes.at(-1).size]),[nS+1,'brush',16*2.4],'painting works with the Transform window open, at the size just set');
+ // Select / Move puts the brush down everywhere: no brush settings, the pens' size is back, and a touch on the paper does not paint.
+ await page.evaluate(()=>document.querySelector('.skpanel[aria-label="Transform"] .sk-select-move').click());
+ assert.equal(await page.evaluate(()=>window.skPaint.inHand()),false,'Select / Move puts the brush down');assert.equal(await tblk.isVisible(),false,'so Transform no longer shows brush settings');
+ assert(await page.evaluate(()=>[...document.querySelectorAll('.skpanel[aria-label="Transform"] .sk-window-body>*')].filter(e=>getComputedStyle(e).display!=='none').length)>3,'and shows its own controls again');
+ assert.equal(await page.evaluate(()=>document.getElementById('size').value),'4','the Size slider is the pens\' again');
+ await chip.click();assert.equal(await pop.locator('.sk-brush-block').isVisible(),false,'no brush settings in the Colors box either');await pop.locator('.t button').click();
+ await draw(line(40,760,380,760),6);assert.equal(await page.evaluate(()=>strokes.length),nS+1,'a touch on the paper does not paint in Select / Move');
+ // One tap on the brush on the toolbar picks it up again, with its settings and the window as it was.
+ await page.locator('.sk-dock-item[data-tool-name="Round brush"]').click();await page.waitForFunction(()=>window.skPaint.inHand(),null,{timeout:3000});
+ assert.equal(await tblk.isVisible(),true,'brush settings are back');assert.equal(await page.evaluate(()=>document.getElementById('size').value),'16');
+ await draw(line(40,790,380,790),6);assert.equal(await page.evaluate(()=>strokes.length),nS+2,'and it paints again');
  await tblk.locator('[data-f=size] input').evaluate(el=>{el.value='10';el.dispatchEvent(new Event('input',{bubbles:true}))});
  await page.locator('.skpanel[aria-label="Transform"] .sk-palette-title button[aria-label^="Close"]').click();
- await pick('Pencil');await page.locator('#sk-master-tools').click();await page.getByRole('button',{name:'Open Transform tool window',exact:true}).click();assert.equal(await tblk.isVisible(),false,'no brush settings in Transform for a pencil');await page.locator('.skpanel[aria-label="Transform"] .sk-palette-title button[aria-label^="Close"]').click();
+ await pick('Pencil');await page.locator('#sk-master-tools').click();await page.getByRole('button',{name:'Open Transform tool window',exact:true}).click();assert.equal(await tblk.isVisible(),false,'no brush settings in Transform for a pencil');assert.equal(await inkMode(),false,'with a pencil, opening Transform still switches to Select / Move as before');await page.locator('.skpanel[aria-label="Transform"] .sk-palette-title button[aria-label^="Close"]').click();
 
  // ---- 7. Refresh keeps paint exactly: colour, opacity, shape ----
  await wipe();await pick('Round brush');await draw(line(40,200,380,200),6);await pick('Flat brush');await page.evaluate(()=>window.skPaint.opacity(60));await draw(line(210,140,210,300),6);

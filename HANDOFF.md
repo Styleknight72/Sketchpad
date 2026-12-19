@@ -1,6 +1,6 @@
 # StyleKnight SketchPad — Handoff
 
-_Last updated: December 17, 2026 · Live build: **104**_
+_Last updated: December 17, 2026 · Live build: **105**_
 
 **Live app (the one and only Home Screen address):** https://styleknight72.github.io/Sketchpad/
 **Repo:** `Styleknight72/Sketchpad` · default branch `main` · served by GitHub Pages from the root of `main`.
@@ -129,6 +129,7 @@ Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves
 | 102 | **Paint, step 1.** Round brush (`brush`) and Flat brush (`flatbrush`) with **Paint opacity** 5-100% per brush (`sk-paint-opacity-v1`, slider in the Colors box and Drawing window). A stroke may carry `alpha`. `paint()` is wrapped for these tools: opaque shape on a spare sheet, laid down once at the stroke's opacity (one even coat per stroke; separate strokes build up). While drawing, only the moving end is repainted (`window.skPaint`) |
 | 103 | **Brushes that look and handle like brushes** (Steve, Dec 18: "looks like I'm writing with a pencil or pen", and he looked for brush thickness under Transform). Each brush owns its Size (defaults 14 and 12; pens keep theirs, `penSize`); **Dry brush** 0-100% lays the stroke as hairs that run short of paint (`s.dry`); a **Brush settings** block (Size, Paint opacity, Dry brush, sample stroke) shows in the Colors box, Drawing window and Transform window while a brush is in hand. Settings key `sk-paint-settings-v1`. Also fixes the Flat brush's side directions (102 drew its edge slightly rough) |
 | 104 | Two fixes. The eyedropper now follows the on-screen stacking (ink is above shapes/photos in draw mode, below them in Select / Move; before, shapes always won, so ink drawn over a photo could not be picked). Transform's line controls (`#sk-line-controls`) show only for a selected line and are put away while a drawing tool is in hand (an inline `display:grid` had kept them always visible) |
+| 105 | **Brush and Transform work together** (Steve, Dec 18: "not working seamlessly"). Opening Transform used to switch to Select / Move, so the brush stopped painting while its settings still showed, and Transform took the brush's toolbar slot. Now a brush is "in hand" only in drawing mode (`skPaint.inHand()`, `html.sk-brush-in-hand`); opening Transform with a brush in hand stays in drawing mode, keeps the brush on the toolbar, and shows only Brush settings plus Select / Move; Select / Move puts the brush down everywhere |
 
 ## 6. Known limits (intended, told to Steve)
 
