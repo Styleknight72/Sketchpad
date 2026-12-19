@@ -1,6 +1,6 @@
 # StyleKnight SketchPad — Handoff
 
-_Last updated: December 17, 2026 · Live build: **103**_
+_Last updated: December 17, 2026 · Live build: **104**_
 
 **Live app (the one and only Home Screen address):** https://styleknight72.github.io/Sketchpad/
 **Repo:** `Styleknight72/Sketchpad` · default branch `main` · served by GitHub Pages from the root of `main`.
@@ -94,6 +94,8 @@ Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves
   1. done in 102-103: opacity, Round/Flat brush, own sizes, Dry brush, Brush settings. 2. Airbrush (soft edge). 3. A paint sheet under the ink lines (touches stroke storage, undo, eraser, Refresh: the riskiest step). 4. Watercolour that builds up. 5. Blend/smudge, shipped only if it meets a speed limit in the tests.
   Adding a paint tool: add it to `inkColors`, `penNames`, `penIds`, the tool button list and its glyph, the Tools menu section and `instrumentByName`, the size multiplier in `c.onpointerdown`, and `PAINT`/`stamps` in the Build 102 script. Keep "settled" stamps truly unchangeable (the test checks), keep `draw(from,to)` in fixed groups of `BATCH`, and give each tool a `trace()` that is one same-wound shape (no separate outline stroke), so a stroke of up to `DIRECT` stamps is filled once with no spare sheet. That single fill is what keeps Undo fast: repainting 301 paint strokes went from 239 ms to 14 ms in Chromium. Dry hairs are drawn as one outline per unbroken run (`ribbon()`), not a quad per step: 0.2 ms a stroke instead of 1 ms. A hair's load may depend only on distance along the stroke, never on the stroke's final length.
   Speed facts measured in 102 (Playwright, 430x932): a frame of a 2,000-point brush stroke costs about 1-1.6 ms in Chromium and 4-5 ms in WebKit; repainting the whole stroke costs 14-37 ms in Chromium. Playwright's WebKit can differ by one edge pixel between repaints of many see-through coats; the paint test's tolerance is written around that measurement.
+- **Layer order depends on the mode:** `setmode('draw')` puts `#pad` (ink) above `#objects`; object mode puts `#objects` above. Anything that composes a picture of the paper must check, as the eyedropper does. `html.sk-draw-mode` is set while a drawing tool is in hand.
+- **Open questions (not fixed, not reproducible in the test engines):** the navy band at the bottom of Steve's iPhone screen is about 59 pt where the home-indicator safe area is 34 pt; cause unknown. Tapping empty paper in Select / Move does not deselect (by design or oversight, unconfirmed). A dry Flat brush stroke can show a small notch at its starting corner.
 - **Later scripts** (near the end of the file): pinch zoom, install card, Fill/Stay-inside, colour button, then the brand theme `<style>`.
 - **Saved settings (localStorage):** `sk-current-tools-v1`, `sk-current-tools-recency-v1`, `sk-current-tool-last-v1`,
   `sk-drawing-preferences-v1`, `sk-palette-v1`, `sk-recent-colors-v1`, `sk-shared-color-v1`, `sk-stay-inside-v1`, `sk-line-split-v1`,
@@ -126,6 +128,7 @@ Test hooks the app exposes on `window` (for tests only): `skLineEnds`, `skCurves
 | 101 | SketchPad's own any-colour picker (`#sk-shade`, `window.skShade`) replaces the hidden system colour inputs, which did not open on Steve's iPhone; colour popup has a title bar and can be dragged (`sk-color-pop-pos-v1`); **Eyedropper** in the colour popup picks the visible colour from ink, shapes, stickers and photos (`window.skDropper`) |
 | 102 | **Paint, step 1.** Round brush (`brush`) and Flat brush (`flatbrush`) with **Paint opacity** 5-100% per brush (`sk-paint-opacity-v1`, slider in the Colors box and Drawing window). A stroke may carry `alpha`. `paint()` is wrapped for these tools: opaque shape on a spare sheet, laid down once at the stroke's opacity (one even coat per stroke; separate strokes build up). While drawing, only the moving end is repainted (`window.skPaint`) |
 | 103 | **Brushes that look and handle like brushes** (Steve, Dec 18: "looks like I'm writing with a pencil or pen", and he looked for brush thickness under Transform). Each brush owns its Size (defaults 14 and 12; pens keep theirs, `penSize`); **Dry brush** 0-100% lays the stroke as hairs that run short of paint (`s.dry`); a **Brush settings** block (Size, Paint opacity, Dry brush, sample stroke) shows in the Colors box, Drawing window and Transform window while a brush is in hand. Settings key `sk-paint-settings-v1`. Also fixes the Flat brush's side directions (102 drew its edge slightly rough) |
+| 104 | Two fixes. The eyedropper now follows the on-screen stacking (ink is above shapes/photos in draw mode, below them in Select / Move; before, shapes always won, so ink drawn over a photo could not be picked). Transform's line controls (`#sk-line-controls`) show only for a selected line and are put away while a drawing tool is in hand (an inline `display:grid` had kept them always visible) |
 
 ## 6. Known limits (intended, told to Steve)
 
