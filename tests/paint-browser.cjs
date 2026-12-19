@@ -125,9 +125,11 @@ async function run(engine,name,url){const browser=await engine.launch();try{
  const cover=(x0,y0,x1,y1)=>page.evaluate(([x0,y0,x1,y1])=>{const c=document.getElementById('pad'),r=c.getBoundingClientRect(),k=c.width/r.width,d=c.getContext('2d').getImageData(Math.round(x0*k),Math.round(y0*k),Math.round((x1-x0)*k),Math.round((y1-y0)*k)).data;let n=0,mx=0;for(let i=3;i<d.length;i+=4){if(d[i]>60)n++;if(d[i]>mx)mx=d[i]}return {n,mx}},[x0,y0,x1,y1]);
  for(const [tool,size] of [['brush',24],['flatbrush',30]]){
   await wipe();await lay(tool,'#2a6fdb',size,1,line(40,300,390,300,88));const solid=await cover(40,270,390,330),sEarly=await cover(60,270,120,330),sLate=await cover(300,270,360,330);
+  // Where a stroke starts seeds its hairs, so this is measured at five places, not one (a single place can pass or fail by luck).
+  let share=0;for(const y of [280,290,300,305,310]){await wipe();await lay(tool,'#2a6fdb',size,1,line(40,y,390,y,88));const sol=await cover(40,y-30,390,y+30);await wipe();await page.evaluate(({tool,size,y})=>{strokes.push({erase:false,tool,color:'#2a6fdb',size,dry:.8,points:Array.from({length:89},(_,i)=>[(40+350*i/88)/w,y/h,.5,i*16])});render()},{tool,size,y});share+=(await cover(40,y-30,390,y+30)).n/sol.n/5}
+  assert(share<.85&&share>.4,tool+': at Dry brush 80% a stroke leaves clear gaps but is still a stroke: '+(share*100).toFixed(0)+'% covered on average');
   await wipe();await page.evaluate(({tool,size})=>{strokes.push({erase:false,tool,color:'#2a6fdb',size,dry:.8,points:Array.from({length:89},(_,i)=>[(40+350*i/88)/w,300/h,.5,i*16])});render()},{tool,size});
   const dry=await cover(40,270,390,330),dEarly=await cover(60,270,120,330),dLate=await cover(300,270,360,330);
-  assert(dry.n<solid.n*.9&&dry.n>solid.n*.3,tool+': a dry stroke leaves gaps but is still a stroke: '+dry.n+' of '+solid.n+' pixels');
   assert(dEarly.n/sEarly.n>dLate.n/sLate.n+.08,tool+': the brush runs out as it goes: '+(dEarly.n/sEarly.n).toFixed(2)+' covered early, '+(dLate.n/sLate.n).toFixed(2)+' late');
   assert(dEarly.n>sEarly.n*.7,tool+': a dry stroke starts nearly full: '+(dEarly.n/sEarly.n).toFixed(2));
   // See-through and dry: still one even coat. No pixel is darker than one coat, even where hairs overlap.

@@ -51,13 +51,14 @@ async function run(engine,name,url){
   await page.getByRole('button',{name:'Close Drawing'}).click({delay:0});assert.equal(await drawingOpen(),false,'a mouse click straight after a touch still closes');
   ok('tool window × and − work by touch (also when the click is lost) and by mouse');
 
-  // Edge to edge: drawing area reaches the bottom in portrait and sits 19 px from the sides and bottom on a landscape phone; toolbar buttons stay outside the safe-area insets.
-  const layout=()=>page.evaluate(()=>{const st=document.getElementById('stage').getBoundingClientRect(),btns=[...document.querySelectorAll('.sk-master-toolbar button, .sk-master-toolbar .sk-brand')].filter(x=>x.getBoundingClientRect().width>0).map(x=>x.getBoundingClientRect());return {st:[st.left,st.right,st.bottom].map(Math.round),vw:innerWidth,vh:innerHeight,minX:Math.min(...btns.map(x=>x.left)),maxX:Math.max(...btns.map(x=>x.right))}});
-  let L=await layout();assert.deepEqual(L.st,[0,L.vw,L.vh],'portrait drawing area reaches both sides and the bottom edge');
+  // Edge to edge: the drawing area reaches both sides; at the bottom it meets the status bar (Build 106), which reaches the screen's bottom edge.
+  // On a landscape phone the paper sits 19 px from the sides with the status bar under it; toolbar buttons stay outside the safe-area insets.
+  const layout=()=>page.evaluate(()=>{const st=document.getElementById('stage').getBoundingClientRect(),btns=[...document.querySelectorAll('.sk-master-toolbar button, .sk-master-toolbar .sk-brand')].filter(x=>x.getBoundingClientRect().width>0).map(x=>x.getBoundingClientRect());const sb=document.getElementById('sk-statusbar').getBoundingClientRect();return {st:[st.left,st.right,st.bottom].map(Math.round),sb:[sb.top,sb.bottom].map(Math.round),vw:innerWidth,vh:innerHeight,minX:Math.min(...btns.map(x=>x.left)),maxX:Math.max(...btns.map(x=>x.right))}});
+  let L=await layout();assert.deepEqual(L.st,[0,L.vw,L.sb[0]],'portrait drawing area reaches both sides and meets the status bar');assert.equal(L.sb[1],L.vh,'the status bar reaches the bottom edge');
   await page.setViewportSize({width:932,height:430});await page.evaluate(()=>{const r=document.documentElement.style;r.setProperty('--sk-sa-l','59px');r.setProperty('--sk-sa-r','59px')});await page.waitForTimeout(400);
-  L=await layout();assert.deepEqual(L.st,[19,L.vw-19,L.vh-19],'landscape drawing area 19 px from sides and bottom');assert.ok(L.minX>=59+7&&L.maxX<=L.vw-59-7,'toolbar buttons clear of the safe-area insets '+JSON.stringify(L));
+  L=await layout();assert.deepEqual(L.st.slice(0,2),[19,L.vw-19],'landscape drawing area 19 px from the sides');assert.ok(L.sb[0]-L.st[2]>=4&&L.sb[0]-L.st[2]<=8&&L.sb[1]===L.vh,'landscape: a small gap, then the status bar to the bottom edge '+JSON.stringify(L));assert.ok(L.minX>=59+7&&L.maxX<=L.vw-59-7,'toolbar buttons clear of the safe-area insets '+JSON.stringify(L));
   await page.evaluate(()=>{const r=document.documentElement.style;r.removeProperty('--sk-sa-l');r.removeProperty('--sk-sa-r')});await page.setViewportSize({width:430,height:932});await page.waitForTimeout(400);
-  ok('edge to edge: portrait bottom edge, landscape 19 px gap, buttons clear of the camera');
+  ok('edge to edge: portrait paper meets the status bar at the bottom, landscape 19 px side gaps, buttons clear of the camera');
 
   // PVC reducer coupling: listed in Equipment, added upright (taller than wide), and a saved project containing it opens again.
   assert.equal(await page.evaluate(()=>{const n=document.querySelectorAll('.sk-equipment-list button');return n[n.length-1].textContent.trim()}),'PVC reducer coupling');
