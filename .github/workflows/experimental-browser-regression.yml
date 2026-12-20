@@ -28,3 +28,4 @@ jobs:
       - run: node tests/coloring-page-browser.cjs
       - run: node tests/page-shape-browser.cjs
       - run: node tests/status-truth-browser.cjs
+      - run: node tests/tools-menu-size-browser.cjs
